@@ -1,8 +1,24 @@
 ﻿"""
-Smart Cat Feeding Station - parametric 3D model (CadQuery)  v2
-===============================================================
+Smart Cat Feeding Station - parametric 3D model (CadQuery)  v8 (Bambu Lab P2S)
+==============================================================================
 Run:   F:\\SmartCatFeeder\\.venv\\Scripts\\python.exe cat_feeder.py
        (pip install cadquery trimesh matplotlib numpy)
+
+v8 print rules (checked at the end of every build):
+  * every printed body fits a 200 x 200 x 200 mm box (BED), so it prints on the P2S bed
+    with room to spare.  The cat window (150 x 175) is unchanged.
+  * every wall / plate is at most 2.5 mm (WALL).  Load-carrying plates are a 2.5 mm skin
+    with 2.5 mm ribs.  Blocks, bosses, posts and spacers are not walls.
+  * M3 holes are 3.0 mm (M3_HOLE) for clearance.  Holes a screw threads into are 2.6 mm
+    pilots (M3_PILOT).
+  * Bodies over 200 mm are split: cabinet (Z 130), front panel (Z 150), platform top and base
+    (two halves each, bolted flanges).  The hopper neck moved into a riser on the auger
+    tube.  The motor-wire duct is its own part.
+  * RFID: an antenna frame and clamp on the front panel, plus a reader tray screwed to the bay
+    floor with two clips.
+  * Space for new parts: vertical M3 rails (10 mm pitch) on both inner side walls behind
+    the bowl, plus an expansion plate with a 10 mm M3 grid.  A knock-out for a second
+    GX16 socket is on the left wall of the electronics bay.
 
 Outputs (./output):
   stl/<part>.stl              printable parts (FDM, PETG recommended)
@@ -11,6 +27,7 @@ Outputs (./output):
   cat_feeder_all.stl          everything merged, quick look
   preview.png                 4-view render
   clash_report.txt            pairwise interference check of every part
+  print_check.txt             size of every printed part vs the 200 mm box
 
 Axes (mm): X = left/right, Y = depth (cat side is -Y, front face at Y=0),
            Z = up, floor = Z 0.
@@ -25,8 +42,7 @@ Real vendor models used (./components) - all fixed geometry below is taken from 
   gx16_5pin_socket.step GX16-5 panel socket (Rexant 36-3242): M16 thread, D16.2 panel hole.
                         Carries the platform load-cell cable into the cabinet.
 
-Style: one bevel language everywhere - 45 deg chamfered plan (front corners continue
-straight from the front face to the hopper top), 1.5 mm accent chamfers at every
+Style: one bevel language everywhere - 45 deg chamfered plan, accent chamfers at every
 joint so each part reads as a separate band, bevelled cat opening and display windows.
 """
 import os
@@ -76,6 +92,10 @@ def loft(pts_lo, z_lo, pts_hi, z_hi):
     return (cq.Workplane("XY").workplane(offset=z_lo).polyline(pts_lo).close()
             .workplane(offset=z_hi - z_lo).polyline(pts_hi).close().loft(ruled=True))
 
+def xz_prism(prof, y0, y1):
+    """Profile in the XZ plane, extruded from y0 to y1."""
+    return cq.Workplane("XZ").polyline(prof).close().extrude(-(y1 - y0)).translate((0, y0, 0))
+
 def csk_down(x, y, z_top, d_hole, d_head, depth):
     """Countersunk (90 deg) hole going down from z_top."""
     h = (d_head - d_hole) / 2
@@ -83,31 +103,58 @@ def csk_down(x, y, z_top, d_hole, d_head, depth):
                              cq.Vector(x, y, z_top + 0.01), cq.Vector(0, 0, -1))
     return cq.Workplane("XY").add(cone).union(cylz(x, y, z_top - depth, z_top + 1, d_hole))
 
+def csk_cone(x, y, z, direction):
+    """M3 countersink cone (90 deg) opening against `direction`."""
+    h = (M3_HEAD - M3_HOLE) / 2
+    return cq.Workplane().add(cq.Solid.makeCone(M3_HEAD / 2, M3_HOLE / 2, h,
+                                                cq.Vector(x, y, z), cq.Vector(*direction)))
+
 def chamfer_in_box(wp, p0, p1, c):
     """Chamfer the edges whose centre lies inside the box p0..p1."""
     return wp.edges(BoxSelector(p0, p1)).chamfer(c)
 
+def zcut(wp, z0, z1):
+    return wp.intersect(bx(-400, 400, -400, 400, z0, z1))
+
+def ycut(wp, y0, y1):
+    return wp.intersect(bx(-400, 400, y0, y1, -400, 400))
+
 # ============================================================== parameters
+BED = 200.0                    # every printed body fits BED x BED x BED
+WALL = 2.5                     # maximum wall / plate thickness
+
 HW = 100.0                     # half width
-T = 3.0                        # wall
-PT = 5.0                       # front panel thickness
+T = WALL                       # cabinet wall
+PT = WALL                      # front panel thickness
 CY0, CY1 = PT, 200.0           # cabinet front (behind panel) / back
 H = 265.0                      # cabinet height (sensor strip above the tall window)
 CF, CB = 17.0, 12.0            # plan chamfers (front measured at Y=0, back)
 PLAN_SPEC = (-HW, HW, 0.0, CY1, CF, CB)
 PLAN = oct_pts(*PLAN_SPEC)
 ACC = 1.5                      # accent chamfer at every joint
-ROOF_T = 4.0
+ROOF_T = WALL
 ROOF_Z0, ROOF_Z1 = H, H + ROOF_T
 
-# cat opening (front panel)
+# print splits (each piece <= BED)
+Z_SPLIT = 130.0                # cabinet: lower 0..130, upper 130..265
+P_SPLIT = 150.0                # front panel: lower 0..150, upper 150..265 (bridges the cabinet joint)
+
+# fasteners
+M3_HOLE, M3_PILOT, M3_HEAD = 3.0, 2.6, 6.6
+M3_CLR = M3_HOLE
+M2_PILOT, M4_CLR, M5_CLR = 1.8, 4.5, 5.5
+
+# cat opening (front panel) - unchanged
 OPEN_W, OPEN_H, OPEN_ZC, OPEN_R = 150.0, 175.0, 147.5, 22.0     # Z 60..235: head 91x61x44 + ears, checked with cat_fit.py
 # sensors on the front panel
 TOF_X, TOF_Z = -45.0, 250.0
 OLED_X, OLED_Z = 45.0, 250.0
+OLED_STANDOFF = 1.7                              # display glass sits between the panel and the PCB
 RFID_ZC = 42.0                                   # antenna centre, just under the (lower) sill
 RFID_ANT = (46.0, 32.0, 3.0)                     # RDM6300 coil PCB
 RFID_MOD = (38.5, 19.0, 9.5)                     # RDM6300 reader board
+RFID_FRAME_W, RFID_GAP = 1.2, 0.4                # antenna frame wall / clearance
+RFID_CLAMP_X = 29.5                              # M3 clamp screws at +-29.5
 
 # NEMA 17 (from nema17_stepper.step)
 NEMA_FACE, NEMA_BODY = 42.3, 44.0
@@ -116,27 +163,29 @@ NEMA_HOLE_SP = 31.0
 
 # auger / tube  (ID 42 for 8-12 mm kibble: 1.5 mm blade clearance)
 AXIS_Z = 204.0
-TUBE_OD, TUBE_ID = 48.0, 42.0
-TUBE_Y0 = 100.0                 # closed front end (wall 100..103)
+TUBE_ID = 42.0
+TUBE_OD = TUBE_ID + 2 * WALL    # 47
+TUBE_Y0 = 100.0                 # closed front end (wall 100..102.5)
 FL_Y0, FL_Y1 = 192.0, CY1 - T   # rear flange, clamps to the back wall
 FL_HALF, FL_HOLE = 32.0, 26.0   # flange 64 sq, M3 at +-26
 OUTLET_Y = 125.0                # drops on the high back side of the tilted bowl
-OUTLET_D, SPOUT_OD, SPOUT_Z0 = 32.0, 38.0, 166.0   # spout = chute, ends 11 mm above the rim
+OUTLET_D = 32.0
+SPOUT_OD, SPOUT_Z0 = OUTLET_D + 2 * WALL, 166.0   # spout = chute, ends above the rim
 INLET_Y = 168.0
 SLOT_IN = (28.0, 40.0)          # hopper outlet (inner X x Y)
-NECK_WALL = 3.0
-NECK_Z0 = AXIS_Z + TUBE_ID / 2  # neck tip flush with the bore top (225)
+NECK_WALL = WALL
+NECK_Z0 = H                     # hopper neck = roof thickness; the tube riser comes up to H
 
 # hopper
 HZ0 = ROOF_Z1
-HH = 200.0                      # hopper height
-FH = 150.0                      # funnel height -> every wall >= 45 deg
-HW_T = 2.5                      # hopper wall
+HH = 150.0                      # hopper body; + 2.5 neck = 152.5 tall, about 2.8 L
+FH = 125.0                      # funnel height -> front wall 41 deg, sides/back steeper
+HW_T = WALL                     # hopper wall
 
 # bowl scale (1 kg cell)
-BOWL_Y = 84.0                   # front rim 3.6 mm behind the panel
+BOWL_Y = 84.0
 SH_Z = 56.0                     # shelf underside (on rails)
-SH_T, BLK_H, SPC_H, PLT_T = 4.0, 8.0, 6.0, 4.0
+SH_T, BLK_H, SPC_H, PLT_T = WALL, 9.5, 6.0, 4.0  # bowl plate is a 4 mm plate under a bowl seat, not a wall
 C1_H = 12.6
 C1_HOLES_FIX = (20.34, 35.34)
 C1_HOLES_FREE = (-35.66, -20.66)
@@ -147,22 +196,27 @@ BOWL_TILT = 15.0                # deg, front low: kibble rolls to the cat
 SEAT_R = 57.0
 SEAT_H = SEAT_R * math.tan(math.radians(BOWL_TILT)) + 2.0
 BOWL_SEAT = (0.0, BOWL_Y, BOWL_Z0 + SEAT_H)   # bowl base centre
+SHELF_RIB_H = 6.0
 
 # platform (10 kg cell)
 P_SPEC = (-HW, HW, -348.0, -8.0, 20.0, 20.0)    # 340 deep: eating cat keeps all four paws on (cat_fit.py)
-PC_Y = (P_SPEC[2] + P_SPEC[3]) / 2               # -109
+PC_Y = (P_SPEC[2] + P_SPEC[3]) / 2               # -178
 C10 = 12.7
 C10_HOLES_FIX = (20.0, 35.0)                     # M5, cable end
 C10_HOLES_FREE = (-35.0, -20.0)                  # M4
-PB_T, PFB_H, PSP_H, PTOP_T = 5.0, 10.0, 8.0, 5.0
+PB_T, PFB_H, PSP_H, PTOP_T = WALL, 12.5, 10.5, WALL
 C10_Z = PB_T + PFB_H                             # 15
-PTOP_Z0 = C10_Z + C10 + PSP_H                    # 35.7
+PTOP_Z0 = C10_Z + C10 + PSP_H                    # 38.2 (walking surface stays at 40.7)
 OVERLOAD_GAP = 1.0                               # stops engage before the cell is overloaded
+PTOP_RIB_H, PTOP_FLANGE_H = 10.0, 20.0
+PBASE_SKIRT_H, PBASE_FLANGE_H = 8.0, 12.0
+PTOP_SPLIT = PC_Y + 25.0                         # -153: far half 195, near half 145 deep
+PBASE_SPLIT = PC_Y - 17.0                        # -195: far half 153, near half 195 deep (incl. lugs)
+P_FLANGE_X = (-75.0, -30.0, 30.0, 75.0)          # M3 bolts + nuts through the split flanges
 
 # GX16 platform-cable socket on the right side wall
 GX_Y, GX_Z, GX_HOLE = 134.0, 25.0, 16.2      # inside the bay
-
-M3_CLR, M3_PILOT, M4_CLR, M5_CLR = 3.4, 2.6, 4.5, 5.5
+KO_Y, KO_Z = 134.0, 18.0                     # knock-out for a 2nd GX16 on the left wall
 
 # electronics bay (sealed from food dust): partition + lid, under the bowl shelf
 BAY_Y0 = 120.0                  # partition Y 120..122.4
@@ -186,26 +240,104 @@ DUCT_Z0 = 22.0
 TOF_PCB = (25.2, 10.9, 1.6)
 TOF_CHIP_DX, TOF_CHIP_DZ = -0.05, 1.56
 TOF_HOLE_DX = 9.7
-TOF_PCB_Y = PT - 1.8                    # PCB front face sits on the pocket floor
+TOF_STANDOFF = 1.2                      # PCB on two M3 bosses, chip pokes into the window
+TOF_PCB_Y = PT + TOF_STANDOFF           # PCB front face
 
 # RDM6300 (rdm6300.step): PCB 19 x 38.5 x 1.69, no mounting holes, header pins 8.4 mm below.
-# Held by two end cradles; PCB raised so Dupont plugs fit under it.
-RDM_C = (25.0, 145.0)
+# Held by a printed tray (screwed to two floor bosses) with end cradles and two corner clips.
+RDM_C = (25.0, 146.0)
 RDM_PCB = (19.0, 38.5, 1.69)
-RDM_Z0 = T + 19.0                       # PCB underside
+RDM_Z0 = T + 19.0                       # PCB underside (Dupont plugs fit under it)
+TRAY_Z0 = T + 3.0                       # tray plate sits on 3 mm floor bosses
+TRAY_HOLES = ((-14.0, -8.0), (14.0, 8.0))      # relative to RDM_C
+RDM_CLIPS = ((1, 1), (-1, -1))                 # (x side, y end) of the two corner clips
+
+# expansion rails (space for new parts), both inner side walls, upper cabinet + lower
+RAIL_Y = (135.0, 175.0)
+RAIL_D, RAIL_W = 8.0, 6.0
+RAIL_Z0, RAIL_Z1 = 64.0, 240.0
+RAIL_HOLES_Z = [z for z in range(80, 236, 10) if abs(z - Z_SPLIT) > 6]
+EXP_PLATE = (128.0, 182.0, 145.0, 225.0)       # y0, y1, z0, z1 (shown on the left upper rails)
+
+# cabinet joint
+SPLIT_BOSS_Y = (25.0, 95.0, 150.0)       # side walls
+SPLIT_BOSS_X = (-50.0, 50.0)             # back wall
+SLEEVE_T, SLEEVE_H, SLEEVE_GAP = 1.6, 5.0, 0.2
+PANEL_MID_X = 79.5                       # front-panel screws beside the window, near P_SPLIT
+PANEL_MID_Z = (P_SPLIT - 12.0, P_SPLIT + 12.0)
 
 # ============================================================== cabinet body
 def wall_boss(xs, y0, y1, z_top, depth=14.0, reach=11.0, hole_z=12.0):
-    """Roof-screw boss on a side wall, 45-deg underside (prints without support)."""
+    """Screw boss on a side wall, 45-deg underside (prints without support)."""
     xw = xs * (HW - T + 0.5)
     xi = xs * (HW - T - reach)
     prof = [(xw, z_top), (xi, z_top), (xi, z_top - depth + reach), (xw, z_top - depth - 0.5)]
-    b = (cq.Workplane("XZ").polyline(prof).close().extrude(-(y1 - y0))
-         .translate((0, y0, 0)))
+    b = xz_prism(prof, y0, y1)
     xc = xs * (HW - T - reach / 2)
     return b.cut(cylz(xc, (y0 + y1) / 2, z_top - hole_z, z_top + 1, M3_PILOT)), xc
 
-def cabinet_body():
+def wall_pad(xs, y0, y1, z0, z1, reach=11.0):
+    """Flat screw pad on a side wall (its underside is the print bed), M3 clearance hole."""
+    xw, xi = xs * (HW - T + 0.5), xs * (HW - T - reach)
+    b = bx(min(xw, xi), max(xw, xi), y0, y1, z0, z1)
+    xc = xs * (HW - T - reach / 2)
+    return b.cut(cylz(xc, (y0 + y1) / 2, z0 - 1, z1 + 1, M3_HOLE)), xc
+
+def to_back_wall(wp):
+    """A right-side-wall feature (+X wall) moved onto the back wall (+Y)."""
+    return wp.rotate((0, 0, 0), (0, 0, 1), 90).translate((0, CY1 - HW, 0))
+
+def split_joint():
+    """Bosses that screw the two cabinet halves together (vertical M3 x 16, from above)."""
+    j = None
+    feats = []
+    for s in (-1, 1):
+        for y in SPLIT_BOSS_Y:
+            feats.append(wall_boss(s, y - 6, y + 6, Z_SPLIT)[0])
+            feats.append(wall_pad(s, y - 6, y + 6, Z_SPLIT, Z_SPLIT + 6)[0])
+    for x in SPLIT_BOSS_X:                       # back wall: side-wall feature at y=-x, rotated
+        feats.append(to_back_wall(wall_boss(1, -x - 6, -x + 6, Z_SPLIT)[0]))
+        feats.append(to_back_wall(wall_pad(1, -x - 6, -x + 6, Z_SPLIT, Z_SPLIT + 6)[0]))
+    for f in feats:
+        j = f if j is None else j.union(f)
+    return j
+
+def expansion_rails():
+    """Vertical M3 rails (10 mm pitch) on both side walls for new modules."""
+    r = None
+    for s in (-1, 1):
+        xw, xi = s * (HW - T + 0.5), s * (HW - T - RAIL_D)
+        for y in RAIL_Y:
+            prof = [(xw, RAIL_Z1), (xi, RAIL_Z1), (xi, RAIL_Z0 + RAIL_D), (xw, RAIL_Z0)]
+            rail = xz_prism(prof, y - RAIL_W / 2, y + RAIL_W / 2)
+            for z in RAIL_HOLES_Z:
+                xa, xb = sorted((xi - s * 1.0, s * (HW - 1.0)))
+                rail = rail.cut(cylx(y, z, xa, xb, M3_PILOT))
+            r = rail if r is None else r.union(rail)
+    return r
+
+def joint_sleeve():
+    """Alignment sleeve on top of the lower cabinet, slides inside the upper half."""
+    zs = Z_SPLIT
+    o_up = oct_inset(PLAN_SPEC, T + SLEEVE_GAP)
+    inner = oct_inset(PLAN_SPEC, T + SLEEVE_GAP + SLEEVE_T)
+    up = prism(o_up, zs - 0.01, zs + SLEEVE_H).cut(prism(inner, zs - 1, zs + SLEEVE_H + 1))
+    band = prism(oct_inset(PLAN_SPEC, T - 0.3), zs - 8, zs)
+    band = band.cut(loft(oct_inset(PLAN_SPEC, T), zs - 8.01,
+                         oct_inset(PLAN_SPEC, T + SLEEVE_GAP + SLEEVE_T), zs - 6)
+                    .union(prism(inner, zs - 6, zs + 1)))
+    s_ = up.union(band)
+    zc0, zc1 = zs - 9, zs + SLEEVE_H + 1
+    s_ = s_.cut(bx(-HW - 1, HW + 1, -1, 32, zc0, zc1))                       # open front
+    for y in SPLIT_BOSS_Y:
+        s_ = s_.cut(bx(-HW - 1, HW + 1, y - 7.5, y + 7.5, zc0, zc1))
+    for y in RAIL_Y:
+        s_ = s_.cut(bx(-HW - 1, HW + 1, y - RAIL_W / 2 - 1, y + RAIL_W / 2 + 1, zc0, zc1))
+    for x in SPLIT_BOSS_X:
+        s_ = s_.cut(bx(x - 7.5, x + 7.5, CY1 - 30, CY1 + 1, zc0, zc1))
+    return s_
+
+def cabinet_full():
     outer = prism(PLAN, 0, H)
     outer = outer.faces("<Z").edges().chamfer(0.8)          # elephant-foot relief
     outer = outer.faces(">Z").edges().chamfer(ACC)
@@ -218,7 +350,7 @@ def cabinet_body():
     for s in (-1, 1):
         xw, xi = s * (HW - T + 0.5), s * (HW - T - 8.5)
         prof = [(xw, SH_Z), (xi, SH_Z), (xi, SH_Z - 2.5), (xw, SH_Z - 11.5)]
-        rail = (cq.Workplane("XZ").polyline(prof).close().extrude(-145).translate((0, 20, 0)))
+        rail = xz_prism(prof, 20, 165)
         rail = rail.cut(cylz(s * (HW - T - 4), 40, SH_Z - 10, SH_Z + 1, M3_PILOT))
         rail = rail.cut(cylz(s * (HW - T - 4), 150, SH_Z - 10, SH_Z + 1, M3_PILOT))
         body = body.union(rail)
@@ -231,16 +363,21 @@ def cabinet_body():
 
     # front-panel bosses (into the chamfered front corners), M3 pilot along Y
     for s in (-1, 1):
-        for zc, low in ((15.0, True), (H - 13.0, False)):
-            if low:
-                blk = bx(s * 70 if s > 0 else -HW, HW if s > 0 else -70, CY0, CY0 + 14, T - 0.5, zc + 7)
-            else:
-                xa, xb = s * 70, s * HW
-                prof = [(xa, zc + 10), (xb, zc + 10), (xb, zc - 40), (xa, zc - 10)]
-                blk = (cq.Workplane("XZ").polyline(prof).close().extrude(-14)
-                       .translate((0, CY0, 0)))
+        lo = bx(s * 70 if s > 0 else -HW, HW if s > 0 else -70, CY0, CY0 + 14, T - 0.5, 22.0)
+        xa, xb, zc = s * 70, s * HW, H - 13.0
+        hi = xz_prism([(xa, zc + 10), (xb, zc + 10), (xb, zc - 40), (xa, zc - 10)], CY0, CY0 + 14)
+        xm0 = s * (OPEN_W / 2 + 1.5)                         # mid block stays beside the window
+        mid = bx(min(xm0, s * HW), max(xm0, s * HW), CY0, CY0 + 14, Z_SPLIT, P_SPLIT + 22)
+        for blk, holes in ((lo, [(s * 76, 15.0)]), (hi, [(s * 76, zc)]),
+                           (mid, [(s * PANEL_MID_X, z) for z in PANEL_MID_Z])):
             blk = blk.intersect(inner_solid)
-            body = body.union(blk.cut(cyly(s * 76, zc, CY0 - 1, CY0 + 12, M3_PILOT)))
+            for hx, hz in holes:
+                blk = blk.cut(cyly(hx, hz, CY0 - 1, CY0 + 12, M3_PILOT))
+            body = body.union(blk)
+
+    # ---- cabinet joint + expansion rails
+    body = body.union(split_joint().intersect(inner_solid))
+    body = body.union(expansion_rails())
 
     # ---- electronics bay: partition (floor notch for the front-panel cables)
     part = bx(-HW + T - 0.5, HW - T + 0.5, BAY_Y0, BAY_Y0 + 2.4, T - 0.5, BAY_Z1)
@@ -250,37 +387,33 @@ def cabinet_body():
     for xs, y0 in ((-1, BAY_Y0 + 2), (1, GX_Y + 11)):
         xw, xi = xs * (HW - T + 0.5), xs * (HW - T - 8.5)
         prof = [(xw, BAY_Z1), (xi, BAY_Z1), (xi, BAY_Z1 - 1.5), (xw, BAY_Z1 - 10)]
-        ledge = cq.Workplane("XZ").polyline(prof).close().extrude(-(185 - y0)).translate((0, y0, 0))
+        ledge = xz_prism(prof, y0, 185)
         for y in (y0 + 8, 178):
             ledge = ledge.cut(cylz(xs * (HW - T - 4), y, BAY_Z1 - 12, BAY_Z1 + 1, M3_PILOT))
         body = body.union(ledge)
-    # standoffs
+    # board standoffs: M3 pilot
     for cx, cy, sx, sy, _ in BOARDS.values():
         for dx in (-1, 1):
             for dy in (-1, 1):
                 px, py = cx + dx * (sx / 2 - 3), cy + dy * (sy / 2 - 3)
                 body = body.union(cylz(px, py, T - 0.5, BOARD_Z, 6)
-                                  .cut(cylz(px, py, T + 1, BOARD_Z + 0.5, 2.2)))
-
-    # RDM6300 end cradles: 1.2 mm ledges under the short ends (clear of the header pins)
+                                  .cut(cylz(px, py, T + 1, BOARD_Z + 0.5, M3_PILOT)))
+    # RFID reader tray bosses (floor stays closed under the pilot)
     rx, ry = RDM_C
-    hy = RDM_PCB[1] / 2
-    for sy in (-1, 1):
-        y_in, y_out = ry + sy * (hy - 1.2), ry + sy * (hy + 3.0)
-        cr = bx(rx - 6, rx + 6, min(y_in, y_out), max(y_in, y_out), T - 0.5, RDM_Z0 + 3.0)
-        cr = cr.cut(bx(rx - 7, rx + 7, ry - hy - 0.2, ry + hy + 0.2, RDM_Z0, RDM_Z0 + 4))
-        cr = cr.edges("|Z").chamfer(1.0)
-        body = body.union(cr)
+    for dx, dy in TRAY_HOLES:
+        body = body.union(cylz(rx + dx, ry + dy, T - 0.5, TRAY_Z0, 7.0)
+                          .cut(cylz(rx + dx, ry + dy, 1.0, TRAY_Z0 + 1, M3_PILOT)))
 
     # ---- back wall
     yb0, yb1 = CY1 - T - 1, CY1 + 1
     body = body.cut(cyly(0, AXIS_Z, yb0, yb1, NEMA_PILOT_D + 0.6))
     for dx in (-1, 1):
         for dz in (-1, 1):
-            body = body.cut(cyly(dx * NEMA_HOLE_SP / 2, AXIS_Z + dz * NEMA_HOLE_SP / 2, yb0, yb1, M3_CLR))
-            body = body.cut(cyly(dx * FL_HOLE, AXIS_Z + dz * FL_HOLE, yb0, yb1, M3_CLR))
-        body = body.cut(cyly(dx * 43, AXIS_Z, yb0, yb1, M3_CLR))            # motor-cover tabs
-        body = body.cut(cyly(dx * 15, DUCT_Z0 + 9, yb0, yb1, M3_CLR))        # duct tabs
+            body = body.cut(cyly(dx * NEMA_HOLE_SP / 2, AXIS_Z + dz * NEMA_HOLE_SP / 2, yb0, yb1, M3_HOLE))
+            body = body.cut(cyly(dx * FL_HOLE, AXIS_Z + dz * FL_HOLE, yb0, yb1, M3_HOLE))
+        body = body.cut(cyly(dx * 43, AXIS_Z, yb0, yb1, M3_HOLE))            # motor-cover tabs
+        body = body.cut(cyly(dx * 15, DUCT_Z0 + 9, yb0, yb1, M3_HOLE))       # duct tabs, low
+        body = body.cut(cyly(dx * 15, DUCT_TAB_Z_TOP, yb0, yb1, M3_HOLE))    # duct tabs, high
     body = body.cut(bx(-7, 7, yb0, yb1, DUCT_Z0 + 3, BAY_Z1 - 2))          # motor cable into the bay
     # power input panel: 12 V jack + rocker switch, USB-C for programming, low vents
     body = body.cut(cyly(DC_X, PWR_Z, yb0, yb1, 11.0))
@@ -291,93 +424,171 @@ def cabinet_body():
         body = body.cut(bx(x - 1.5, x + 1.5, yb0, yb1, 8, 30))
     # right wall: GX16 socket (platform load cell)
     body = body.cut(cylx(GX_Y, GX_Z, HW - T - 1, HW + 1, GX_HOLE))
+    # left wall: knock-out for a 2nd GX16 (0.4 mm skin, push out when needed)
+    body = body.cut(cylx(KO_Y, KO_Z, -HW + 0.4, -HW + T + 1, GX_HOLE))
     return body
 
+_CACHE = {}
+
+def _cab():
+    if "cab" not in _CACHE:
+        _CACHE["cab"] = cabinet_full()
+    return _CACHE["cab"]
+
+def cabinet_lower():
+    return zcut(_cab(), -1, Z_SPLIT).union(joint_sleeve())
+
+def cabinet_upper():
+    return zcut(_cab(), Z_SPLIT, H + 1)
+
 # ============================================================== front panel
-def front_panel():
+def front_panel_full():
     p = prism(PLAN, 0, H).intersect(bx(-HW - 1, HW + 1, 0, PT, -1, H + 1))
-    p = p.faces("<Y").edges().chamfer(2.0)             # bevelled face plate
-    # cat opening, bevelled 3 mm on the cat side
+    p = p.faces("<Y").edges().chamfer(1.0)             # bevelled face plate
+    # cat opening, bevelled on the cat side
     op = (cq.Workplane("XZ").center(0, OPEN_ZC).rect(OPEN_W, OPEN_H)
           .extrude(-(PT + 2)).translate((0, -1, 0)).edges("|Y").fillet(OPEN_R))
     p = p.cut(op)
     p = chamfer_in_box(p, (-OPEN_W / 2 - 1, -0.1, OPEN_ZC - OPEN_H / 2 - 1),
-                       (OPEN_W / 2 + 1, 0.1, OPEN_ZC + OPEN_H / 2 + 1), 3.0)
-    # VL53L0X: PCB pocket on the inner face, 8 mm window centred on the sensor chip
+                       (OPEN_W / 2 + 1, 0.1, OPEN_ZC + OPEN_H / 2 + 1), 1.0)
+    # VL53L0X: two M3 bosses on the inner face, 8 mm window centred on the sensor chip
     wx, wz = TOF_X + TOF_CHIP_DX, TOF_Z + TOF_CHIP_DZ
-    p = p.cut(bx(TOF_X - TOF_PCB[0] / 2 - 0.25, TOF_X + TOF_PCB[0] / 2 + 0.25, TOF_PCB_Y, PT + 1,
-                 TOF_Z - TOF_PCB[1] / 2 - 0.25, TOF_Z + TOF_PCB[1] / 2 + 0.25))
+    for dx in (-TOF_HOLE_DX, TOF_HOLE_DX):
+        p = p.union(cyly(TOF_X + dx, TOF_Z, PT - 0.01, TOF_PCB_Y, 6.0))
     p = p.cut(cyly(wx, wz, -1, PT + 1, 8))
     p = chamfer_in_box(p, (wx - 5, -0.1, wz - 5), (wx + 5, 0.1, wz + 5), 1.0)
-    for dx in (-TOF_HOLE_DX, TOF_HOLE_DX):          # M2 x 4 self-tapping
-        p = p.cut(cyly(TOF_X + dx, TOF_Z, TOF_PCB_Y - 2.8, TOF_PCB_Y + 0.1, 1.7))
-    # SSD1306 0.96" OLED (27.3 x 27.8 PCB): pocket, 22.6 x 12.2 window, 4x M2 pilots
-    p = p.cut(bx(OLED_X - 13.9, OLED_X + 13.9, PT - 2, PT + 1, OLED_Z - 14.1, OLED_Z + 14.1))
+    for dx in (-TOF_HOLE_DX, TOF_HOLE_DX):          # M3 x 5 self-tapping (board holes are D3.1)
+        p = p.cut(cyly(TOF_X + dx, TOF_Z, 0.5, TOF_PCB_Y + 0.1, M3_PILOT))
+    # SSD1306 0.96" OLED (27.3 x 27.8 PCB, M2 holes): 22.6 x 12.2 window, 4 standoffs, M2 pilots
+    for dx in (-11.75, 11.75):
+        for dz in (-11.9, 11.9):
+            p = p.union(cyly(OLED_X + dx, OLED_Z + dz, PT - 0.01, PT + OLED_STANDOFF, 4.5))
     p = p.cut(bx(OLED_X - 11.3, OLED_X + 11.3, -1, PT + 1, OLED_Z + 3 - 6.1, OLED_Z + 3 + 6.1))
     p = chamfer_in_box(p, (OLED_X - 12, -0.1, OLED_Z + 3 - 7), (OLED_X + 12, 0.1, OLED_Z + 3 + 7), 1.0)
     for dx in (-11.75, 11.75):
         for dz in (-11.9, 11.9):
-            p = p.cut(cyly(OLED_X + dx, OLED_Z + dz, 1.0, PT - 1.9, 1.8))
-    # RDM6300 antenna pocket (inner face, 2 mm skin to the collar tag)
-    p = p.cut(bx(-RFID_ANT[0] / 2 - 0.6, RFID_ANT[0] / 2 + 0.6, PT - RFID_ANT[2], PT + 1,
-                 RFID_ZC - RFID_ANT[1] / 2 - 0.6, RFID_ZC + RFID_ANT[1] / 2 + 0.6))
-    # countersunk M3 into the cabinet bosses
+            p = p.cut(cyly(OLED_X + dx, OLED_Z + dz, 0.5, PT + OLED_STANDOFF + 0.1, M2_PILOT))
+    # RDM6300 antenna: frame on the inner face + two M3 bosses for the clamp bar
+    ax, az = RFID_ANT[0] / 2 + RFID_GAP, RFID_ANT[1] / 2 + RFID_GAP
+    fw, fy1 = RFID_FRAME_W, PT + RFID_ANT[2]
+    frame = bx(-ax - fw, ax + fw, PT - 0.01, fy1, RFID_ZC - az - fw, RFID_ZC + az + fw)
+    frame = frame.cut(bx(-ax, ax, PT, fy1 + 1, RFID_ZC - az, RFID_ZC + az))
+    frame = frame.cut(bx(-4, 4, PT, fy1 + 1, RFID_ZC - az - fw - 1, RFID_ZC - az + 0.1))   # coil leads
+    for s in (-1, 1):
+        frame = frame.union(cyly(s * RFID_CLAMP_X, RFID_ZC, PT - 0.01, fy1, 7.0))
+    p = p.union(frame)
+    for s in (-1, 1):
+        p = p.cut(cyly(s * RFID_CLAMP_X, RFID_ZC, 0.5, fy1 + 1, M3_PILOT))
+    # M3 into the cabinet bosses: countersunk at the corners, pan head beside the window
     for s in (-1, 1):
         for zc in (15.0, H - 13.0):
-            cone = cq.Solid.makeCone(3.3, 1.7, 1.6, cq.Vector(s * 76, -0.01, zc), cq.Vector(0, 1, 0))
-            p = p.cut(cyly(s * 76, zc, -1, PT + 1, M3_CLR)).cut(cq.Workplane().add(cone))
+            p = p.cut(cyly(s * 76, zc, -1, PT + 1, M3_HOLE)).cut(csk_cone(s * 76, -0.01, zc, (0, 1, 0)))
+        for zc in PANEL_MID_Z:
+            p = p.cut(cyly(s * PANEL_MID_X, zc, -1, PT + 1, M3_HOLE))
         # platform lug bolts (M3 + nut inside)
-        p = p.cut(cyly(s * 50, 20, -1, PT + 1, M3_CLR))
+        p = p.cut(cyly(s * 50, 20, -1, PT + 1, M3_HOLE))
     return p
+
+def _panel():
+    if "panel" not in _CACHE:
+        _CACHE["panel"] = front_panel_full()
+    return _CACHE["panel"]
+
+def front_panel_lower():
+    return zcut(_panel(), -1, P_SPLIT)
+
+def front_panel_upper():
+    return zcut(_panel(), P_SPLIT, H + 1)
+
+def rfid_antenna_clamp():
+    y0 = PT + RFID_ANT[2]
+    c = bx(-RFID_CLAMP_X - 4, RFID_CLAMP_X + 4, y0, y0 + WALL, RFID_ZC - 5, RFID_ZC + 5)
+    c = c.edges("|Y").chamfer(2.0)
+    for s in (-1, 1):
+        c = c.cut(cyly(s * RFID_CLAMP_X, RFID_ZC, y0 - 1, y0 + WALL + 1, M3_HOLE))
+    return c
+
+# ============================================================== RFID reader tray
+def rfid_reader_tray():
+    rx, ry = RDM_C
+    hx, hy = RDM_PCB[0] / 2, RDM_PCB[1] / 2
+    ytop = RDM_Z0 + RDM_PCB[2]                            # PCB top
+    t = bx(rx - 17, rx + 17, ry - hy - 3.2, ry + hy + 3.2, TRAY_Z0, TRAY_Z0 + WALL)
+    t = t.edges("|Z").chamfer(2.0)
+    for sy in (-1, 1):                                   # end cradles: 1.2 mm ledge + 3 mm wall
+        y_in, y_out = ry + sy * (hy - 1.2), ry + sy * (hy + 3.2)
+        cr = bx(rx - 8, rx + 8, min(y_in, y_out), max(y_in, y_out), TRAY_Z0 + 0.1, ytop)
+        cr = cr.cut(bx(rx - hx - 1, rx + hx + 1, ry - hy - 0.2, ry + hy + 0.2, RDM_Z0, ytop + 1))
+        t = t.union(cr.edges("|Z").chamfer(1.0))
+    for sx, sy in RDM_CLIPS:                             # clip bosses beside opposite corners
+        bxx, byy = rx + sx * (hx + 3.5), ry + sy * (hy - 1.0)
+        t = t.union(cylz(bxx, byy, TRAY_Z0 + 0.1, ytop, 6.5))
+        t = t.cut(cylz(bxx, byy, ytop - 8, ytop + 1, M3_PILOT))
+    for dx, dy in TRAY_HOLES:                            # to the floor bosses
+        t = t.cut(cylz(rx + dx, ry + dy, TRAY_Z0 - 1, ytop, M3_HOLE))
+    return t
+
+def rfid_reader_clips():
+    """Two clips (one STL): each holds one PCB corner down, M3 x 8 into the tray boss."""
+    rx, ry = RDM_C
+    hx, hy = RDM_PCB[0] / 2, RDM_PCB[1] / 2
+    z0 = RDM_Z0 + RDM_PCB[2]
+    out = None
+    for sx, sy in RDM_CLIPS:
+        bxx, byy = rx + sx * (hx + 3.5), ry + sy * (hy - 1.0)
+        xa, xb = sorted((rx + sx * (hx - 2.0), bxx + sx * 3.5))
+        ya, yb = sorted((ry + sy * (hy - 4.5), ry + sy * (hy + 2.0)))
+        c = bx(xa, xb, ya, yb, z0, z0 + WALL).edges("|Z").chamfer(1.0)
+        c = c.cut(cylz(bxx, byy, z0 - 1, z0 + 4, M3_HOLE))
+        out = c if out is None else out.union(c)
+    return out
 
 # ============================================================== roof (+ tube clip)
 def roof():
     r = prism(PLAN, ROOF_Z0, ROOF_Z1)
-    r = r.faces(">Z").edges().chamfer(ACC).faces("<Z").edges().chamfer(ACC)
+    r = r.faces(">Z").edges().chamfer(1.0).faces("<Z").edges().chamfer(0.8)
     # hopper neck slot
-    neck_out = oct_inset((-SLOT_IN[0] / 2 - NECK_WALL, SLOT_IN[0] / 2 + NECK_WALL,
-                          INLET_Y - SLOT_IN[1] / 2 - NECK_WALL, INLET_Y + SLOT_IN[1] / 2 + NECK_WALL,
-                          4, 4), -0.3)
+    neck_out = oct_inset(SLOT_SPEC_IN, -NECK_WALL - 0.3)
     r = r.cut(prism(neck_out, ROOF_Z0 - 1, ROOF_Z1 + 1))
     for s in (-1, 1):
         for y in (40.0, 160.0):
             xc = s * (HW - T - 5.5)
-            r = r.cut(cylz(xc, y, ROOF_Z0 - 1, ROOF_Z1 + 1, M3_CLR))
-            r = r.cut(cq.Workplane().add(cq.Solid.makeCone(
-                3.3, 1.7, 1.6, cq.Vector(xc, y, ROOF_Z1 + 0.01), cq.Vector(0, 0, -1))))
+            r = r.cut(cylz(xc, y, ROOF_Z0 - 1, ROOF_Z1 + 1, M3_HOLE))
+            r = r.cut(csk_cone(xc, y, ROOF_Z1 + 0.01, (0, 0, -1)))
     # snap clip around the tube's front end (open underneath, 250 deg wrap)
-    clip = bx(-30, 30, TUBE_Y0, TUBE_Y0 + 4, AXIS_Z - 18, ROOF_Z0 + 0.5)
+    clip = bx(-30, 30, TUBE_Y0, TUBE_Y0 + WALL, AXIS_Z - 18, ROOF_Z0 + 0.5)
     clip = clip.edges("|Y").chamfer(4)
     clip = clip.cut(cyly(0, AXIS_Z, TUBE_Y0 - 1, TUBE_Y0 + 5, TUBE_OD + 0.4))
     clip = clip.cut(bx(-16.2, 16.2, TUBE_Y0 - 1, TUBE_Y0 + 5, AXIS_Z - 30, AXIS_Z - 10))
     return r.union(clip)
 
-# ============================================================== auger tube + chute
+# ============================================================== auger tube + chute + riser
+SLOT_SPEC_IN = (-SLOT_IN[0] / 2, SLOT_IN[0] / 2,
+                INLET_Y - SLOT_IN[1] / 2, INLET_Y + SLOT_IN[1] / 2, 4.0, 4.0)
+
 def auger_tube():
+    slot_in = oct_pts(*SLOT_SPEC_IN)
+    slot_out = oct_inset(SLOT_SPEC_IN, -NECK_WALL)
     t = cyly(0, AXIS_Z, TUBE_Y0, FL_Y1, TUBE_OD)
     fl = (cq.Workplane("XZ").center(0, AXIS_Z)
           .polyline(oct_pts(-FL_HALF, FL_HALF, -FL_HALF, FL_HALF, 6, 6)).close()
           .extrude(-(FL_Y1 - FL_Y0)).translate((0, FL_Y0, 0)))
     fl = fl.faces("<Y").edges().chamfer(1.0)
     t = t.union(fl)
-    t = t.union(cylz(0, OUTLET_Y, SPOUT_Z0, AXIS_Z - 10, SPOUT_OD).faces("<Z").chamfer(1.5))
-    t = t.cut(cyly(0, AXIS_Z, TUBE_Y0 + 3, FL_Y1 + 1, TUBE_ID))         # front end closed
+    t = t.union(cylz(0, OUTLET_Y, SPOUT_Z0, AXIS_Z - 10, SPOUT_OD).faces("<Z").chamfer(1.0))
+    t = t.union(prism(slot_out, AXIS_Z, H))                              # riser up to the roof
+    t = t.cut(cyly(0, AXIS_Z, TUBE_Y0 + WALL, FL_Y1 + 1, TUBE_ID))       # front end closed
     t = t.cut(cylz(0, OUTLET_Y, SPOUT_Z0 - 1, AXIS_Z, OUTLET_D))         # outlet
-    t = t.cut(bx(-SLOT_IN[0] / 2 - NECK_WALL - 0.2, SLOT_IN[0] / 2 + NECK_WALL + 0.2,
-                 INLET_Y - SLOT_IN[1] / 2 - NECK_WALL - 0.2, INLET_Y + SLOT_IN[1] / 2 + NECK_WALL + 0.2,
-                 AXIS_Z, AXIS_Z + 30))                                   # inlet for the neck
+    t = t.cut(prism(slot_in, AXIS_Z, H + 1))                             # inlet from the hopper
     for dx in (-1, 1):
         for dz in (-1, 1):
-            t = t.cut(cyly(dx * FL_HOLE, AXIS_Z + dz * FL_HOLE, FL_Y0 - 1, FL_Y1 + 1, M3_CLR))
+            t = t.cut(cyly(dx * FL_HOLE, AXIS_Z + dz * FL_HOLE, FL_Y0 - 1, FL_Y1 + 1, M3_HOLE))
             # pockets for the NEMA screw heads (M3 SHCS, D5.5 x 3)
             t = t.cut(cyly(dx * NEMA_HOLE_SP / 2, AXIS_Z + dz * NEMA_HOLE_SP / 2,
                            FL_Y1 - 3.5, FL_Y1 + 1, 6.5))
     return t
 
 # ============================================================== hopper + lid
-SLOT_SPEC_IN = (-SLOT_IN[0] / 2, SLOT_IN[0] / 2,
-                INLET_Y - SLOT_IN[1] / 2, INLET_Y + SLOT_IN[1] / 2, 4.0, 4.0)
-
 def hopper():
     slot_in = oct_pts(*SLOT_SPEC_IN)
     slot_out = oct_inset(SLOT_SPEC_IN, -NECK_WALL)
@@ -389,19 +600,18 @@ def hopper():
     h = h.cut(void)                                                      # open underneath
     h = h.cut(loft(slot_in, HZ0 - 0.01, plan_in, HZ0 + FH + 0.01))       # funnel
     neck = prism(slot_out, NECK_Z0, HZ0 + 1).cut(prism(slot_in, NECK_Z0 - 1, HZ0 + 2))
-    neck = neck.faces("<Z").edges().chamfer(0.8)
+    neck = neck.faces("<Z").edges().chamfer(0.5)
     h = h.union(neck)
     return h.cut(prism(slot_in, NECK_Z0 - 1, HZ0 + 3))
 
 def hopper_lid():
     z = HZ0 + HH
-    lid = prism(PLAN, z, z + 3).faces(">Z").edges().chamfer(ACC)
+    lid = prism(PLAN, z, z + WALL).faces(">Z").edges().chamfer(1.0)
     lip = prism(oct_inset(PLAN_SPEC, HW_T + 0.4), z - 5, z + 0.01)
     lip = lip.cut(prism(oct_inset(PLAN_SPEC, HW_T + 2.4), z - 6, z + 1))
     lid = lid.union(lip)
-    handle = bx(-30, 30, 93, 107, z + 3 - 0.01, z + 12).edges(">Z").chamfer(4.5)
+    handle = bx(-30, 30, 93, 107, z + WALL - 0.01, z + 11).edges(">Z").chamfer(4.5)
     return lid.union(handle)
-
 
 # ============================================================== electronics bay lid
 def electronics_lid():
@@ -409,19 +619,20 @@ def electronics_lid():
     yb, xh = CY1 - T - g, HW - T - g
     cb = 12.0                                  # clears the back-corner chamfer
     pts = [(-xh, BAY_Y0 + g), (xh, BAY_Y0 + g), (xh, yb - cb), (xh - cb, yb), (-xh + cb, yb), (-xh, yb - cb)]
-    lid = prism(pts, BAY_Z1, BAY_Z1 + 2.5).faces(">Z").edges().chamfer(0.8)
+    lid = prism(pts, BAY_Z1, BAY_Z1 + WALL).faces(">Z").edges().chamfer(0.8)
     # raised collar where the 1 kg cell cable drops through (keeps crumbs out)
-    col = bx(-11, 11, 150, 166, BAY_Z1 + 2.4, BAY_Z1 + 7).edges("|Z").chamfer(2)
+    col = bx(-10.5, 10.5, 150.5, 165.5, BAY_Z1 + 2.4, BAY_Z1 + 7).edges("|Z").chamfer(2)
     lid = lid.union(col).cut(bx(-8, 8, 153, 163, BAY_Z1 - 1, BAY_Z1 + 8))
     for xs, y in ((-1, BAY_Y0 + 10), (-1, 178), (1, GX_Y + 19), (1, 178)):
         xc = xs * (HW - T - 4)
-        lid = lid.cut(cylz(xc, y, BAY_Z1 - 1, BAY_Z1 + 3, M3_CLR))
-        lid = lid.cut(cq.Workplane().add(cq.Solid.makeCone(
-            3.3, 1.7, 1.6, cq.Vector(xc, y, BAY_Z1 + 2.51), cq.Vector(0, 0, -1))))
+        lid = lid.cut(cylz(xc, y, BAY_Z1 - 1, BAY_Z1 + 3, M3_HOLE))
+        lid = lid.cut(csk_cone(xc, y, BAY_Z1 + WALL + 0.01, (0, 0, -1)))
     return lid
 
-# ============================================================== motor cover
+# ============================================================== motor cover + cable duct
 MC_HALF, MC_Y1 = 35.0, 252.0
+DUCT_Z1 = AXIS_Z - MC_HALF                 # 169: duct top = underside of the motor cover
+DUCT_TAB_Z_TOP = DUCT_Z1 - 14.0
 
 def motor_cover():
     def sq(h, c):
@@ -429,29 +640,35 @@ def motor_cover():
     out = (cq.Workplane("XZ").center(0, AXIS_Z).polyline(sq(MC_HALF, 8)).close()
            .extrude(-(MC_Y1 - CY1)).translate((0, CY1, 0)))
     out = out.faces(">Y").edges().chamfer(2.0)
-    inn = (cq.Workplane("XZ").center(0, AXIS_Z).polyline(oct_inset((-MC_HALF, MC_HALF, -MC_HALF, MC_HALF, 8, 8), 3)).close()
-           .extrude(-(MC_Y1 - 3 - CY1 + 1)).translate((0, CY1 - 1, 0)))
+    inn = (cq.Workplane("XZ").center(0, AXIS_Z)
+           .polyline(oct_inset((-MC_HALF, MC_HALF, -MC_HALF, MC_HALF, 8, 8), WALL)).close()
+           .extrude(-(MC_Y1 - WALL - CY1 + 1)).translate((0, CY1 - 1, 0)))
     c = out.cut(inn)
     for s in (-1, 1):
-        tab = bx(min(s * (MC_HALF - 1), s * 50), max(s * (MC_HALF - 1), s * 50), CY1, CY1 + 4,
+        tab = bx(min(s * (MC_HALF - 1), s * 50), max(s * (MC_HALF - 1), s * 50), CY1, CY1 + WALL,
                  AXIS_Z - 9, AXIS_Z + 9).edges("|Y").chamfer(3)
-        c = c.union(tab.cut(cyly(s * 43, AXIS_Z, CY1 - 1, CY1 + 5, M3_CLR)))
-    # cable duct: the motor wires run down the back wall into the electronics bay
-    ztop = AXIS_Z - MC_HALF + 4
-    duct = bx(-DUCT_HALF, DUCT_HALF, CY1, DUCT_Y1, DUCT_Z0, ztop)
-    duct = duct.edges("|Z and >Y").chamfer(2.5).faces("<Z").edges(">Y").chamfer(2.5)
-    c = c.union(duct)
-    c = c.cut(bx(-7, 7, CY1 - 1, DUCT_Y1 - 3, DUCT_Z0 + 3, ztop - 0.5))
-    for s_ in (-1, 1):
-        tab = bx(min(s_ * (DUCT_HALF - 1), s_ * 21), max(s_ * (DUCT_HALF - 1), s_ * 21), CY1, CY1 + 4,
-                 DUCT_Z0 + 2, DUCT_Z0 + 16).edges("|Y").chamfer(2.5)
-        c = c.union(tab.cut(cyly(s_ * 15, DUCT_Z0 + 9, CY1 - 1, CY1 + 5, M3_CLR)))
+        c = c.union(tab.cut(cyly(s * 43, AXIS_Z, CY1 - 1, CY1 + 5, M3_HOLE)))
+    # motor wires drop into the cable duct below
+    c = c.cut(bx(-DUCT_HALF + WALL, DUCT_HALF - WALL, CY1 - 1, DUCT_Y1 - WALL,
+                 DUCT_Z1 - 1, DUCT_Z1 + WALL + 1))
     for k in range(-2, 3):                                   # vents in the back face
         c = c.cut(bx(-15, 15, MC_Y1 - 4, MC_Y1 + 1, AXIS_Z + k * 9 - 1.5, AXIS_Z + k * 9 + 1.5))
     return c
 
+def cable_duct():
+    """Motor wires run down the back wall into the electronics bay (separate print)."""
+    d = bx(-DUCT_HALF, DUCT_HALF, CY1, DUCT_Y1, DUCT_Z0, DUCT_Z1)
+    d = d.edges("|Z and >Y").chamfer(2.5).faces("<Z").edges(">Y").chamfer(2.5)
+    d = d.cut(bx(-DUCT_HALF + WALL, DUCT_HALF - WALL, CY1 - 1, DUCT_Y1 - WALL, DUCT_Z0 + WALL, DUCT_Z1 + 1))
+    for s_ in (-1, 1):
+        for zt in (DUCT_Z0 + 9, DUCT_TAB_Z_TOP):
+            tab = bx(min(s_ * (DUCT_HALF - 1), s_ * 21), max(s_ * (DUCT_HALF - 1), s_ * 21), CY1, CY1 + WALL,
+                     zt - 7, zt + 7).edges("|Y").chamfer(2.5)
+            d = d.union(tab.cut(cyly(s_ * 15, zt, CY1 - 1, CY1 + 5, M3_HOLE)))
+    return d
+
 # ============================================================== auger screw
-AUG_Y0, AUG_Y1 = TUBE_Y0 + 4.0, FL_Y1 - 2.0      # 74 .. 195
+AUG_Y0, AUG_Y1 = TUBE_Y0 + 4.0, FL_Y1 - 2.0
 
 def auger_screw(pitch=32.0, r_core=6.0, r_out=19.5, blade_t=2.5):
     length = AUG_Y1 - AUG_Y0
@@ -472,22 +689,76 @@ def auger_screw(pitch=32.0, r_core=6.0, r_out=19.5, blade_t=2.5):
     return screw.rotate((0, 0, 0), (1, 0, 0), -90).translate((0, AUG_Y0, AXIS_Z))
 
 # ============================================================== weighing platform
-def platform_base():
+POSTS = [(x, y) for x in (-80, 80) for y in (P_SPEC[2] + 18, P_SPEC[3] - 18)]
+
+def _flange(y_split, side, z0, z1):
+    """Split flange of one platform half: side -1 = far half (y < split), +1 = near half."""
+    ya, yb = (y_split - WALL, y_split) if side < 0 else (y_split, y_split + WALL)
+    x0, x1 = P_SPEC[0] + WALL - 0.01, P_SPEC[1] - WALL + 0.01
+    f = bx(x0, x1, ya, yb, z0, z1)
+    zh = (z0 + z1) / 2
+    for x in P_FLANGE_X:
+        f = f.cut(cyly(x, zh, ya - 1, yb + 1, M3_HOLE))
+    return f
+
+def _platform_base_full():
     pl = oct_pts(*P_SPEC)
-    b = prism(pl, 0, PB_T).faces(">Z").edges().chamfer(ACC).faces("<Z").edges().chamfer(0.6)
+    b = prism(pl, 0, PB_T).faces("<Z").edges().chamfer(0.6)
+    z1 = PB_T + PBASE_SKIRT_H
+    skirt = prism(pl, PB_T - 0.01, z1).cut(prism(oct_inset(P_SPEC, WALL), PB_T - 1, z1 + 1))
+    b = b.union(skirt.faces(">Z").edges().chamfer(0.6))
     blk = bx(12, 43, PC_Y - 10, PC_Y + 10, PB_T - 0.01, C10_Z).edges(">Z").chamfer(1.0)
     b = b.union(blk)
     for x in C10_HOLES_FIX:                               # M5 from below, counterbored
         b = b.cut(cylz(x, PC_Y, -1, C10_Z + 1, M5_CLR)).cut(cylz(x, PC_Y, -1, 4.0, 10.0))
-    for x in (-80, 80):                                   # overload stops
-        for y in (P_SPEC[2] + 18, P_SPEC[3] - 18):
-            post = cylz(x, y, PB_T - 0.01, PTOP_Z0 - OVERLOAD_GAP, 10).faces(">Z").chamfer(0.8)
-            b = b.union(post)
+    for x, y in POSTS:                                    # overload stops
+        post = cylz(x, y, PB_T - 0.01, PTOP_Z0 - OVERLOAD_GAP, 10).faces(">Z").chamfer(0.8)
+        b = b.union(post)
     for s in (-1, 1):                                     # lugs that bolt to the front panel
         lug = bx(s * 50 - 10, s * 50 + 10, P_SPEC[3] - 0.01, 0, 0, 28).edges("|Y").chamfer(3)
-        lug = lug.cut(cyly(s * 50, 20, P_SPEC[3] - 1, 1, M3_CLR))
+        lug = lug.cut(cyly(s * 50, 20, P_SPEC[3] - 1, 1, M3_HOLE))
+        lug = lug.cut(bx(s * 50 - 7.5, s * 50 + 7.5, P_SPEC[3] - 0.02, -WALL, WALL, 25.5))  # hollow, 2.5 walls
         b = b.union(lug)
     return b
+
+def _platform_top_full():
+    pl = oct_pts(*P_SPEC)
+    z1 = PTOP_Z0 + PTOP_T
+    t = prism(pl, PTOP_Z0, z1).faces(">Z").edges().chamfer(1.0)
+    zr = PTOP_Z0 - PTOP_RIB_H
+    skirt = prism(pl, zr, PTOP_Z0 + 0.01).cut(prism(oct_inset(P_SPEC, WALL), zr - 1, PTOP_Z0 + 1))
+    t = t.union(skirt)
+    x0, x1 = P_SPEC[0] + 1, P_SPEC[1] - 1
+    ribs = None
+    for y in (-310.0, -270.0, -230.0, -120.0, -85.0, -50.0):
+        r = bx(x0, x1, y - WALL / 2, y + WALL / 2, zr, PTOP_Z0 + 0.01)
+        ribs = r if ribs is None else ribs.union(r)
+    for x in (-60.0, 60.0):
+        ribs = ribs.union(bx(x - WALL / 2, x + WALL / 2, P_SPEC[2] + 1, P_SPEC[3] - 1, zr, PTOP_Z0 + 0.01))
+    ribs = ribs.intersect(prism(oct_inset(P_SPEC, 1.0), zr - 1, PTOP_Z0 + 1))
+    ribs = ribs.cut(bx(-46, 46, PC_Y - 12, PC_Y + 12, zr - 1, PTOP_Z0))        # load cell + spacer
+    for x, y in POSTS:
+        ribs = ribs.cut(cylz(x, y, zr - 1, PTOP_Z0, 16))
+    t = t.union(ribs)
+    for x in C10_HOLES_FREE:
+        t = t.cut(csk_down(x, PC_Y, z1, M4_CLR, 8.6, 10))
+    return t
+
+def platform_base_far():
+    return ycut(_platform_base_full(), -400, PBASE_SPLIT).union(
+        _flange(PBASE_SPLIT, -1, PB_T - 0.01, PB_T + PBASE_FLANGE_H))
+
+def platform_base_near():
+    return ycut(_platform_base_full(), PBASE_SPLIT, 400).union(
+        _flange(PBASE_SPLIT, 1, PB_T - 0.01, PB_T + PBASE_FLANGE_H))
+
+def platform_top_far():
+    return ycut(_platform_top_full(), -400, PTOP_SPLIT).union(
+        _flange(PTOP_SPLIT, -1, PTOP_Z0 - PTOP_FLANGE_H, PTOP_Z0 + 0.01))
+
+def platform_top_near():
+    return ycut(_platform_top_full(), PTOP_SPLIT, 400).union(
+        _flange(PTOP_SPLIT, 1, PTOP_Z0 - PTOP_FLANGE_H, PTOP_Z0 + 0.01))
 
 def platform_spacer():
     s_ = bx(-43, -12, PC_Y - 10, PC_Y + 10, C10_Z + C10, PTOP_Z0).edges("|Z").chamfer(1.0)
@@ -495,28 +766,28 @@ def platform_spacer():
         s_ = s_.cut(cylz(x, PC_Y, C10_Z, PTOP_Z0 + 1, M4_CLR))
     return s_
 
-def platform_top():
-    pl = oct_pts(*P_SPEC)
-    z1 = PTOP_Z0 + PTOP_T
-    t = prism(pl, PTOP_Z0, z1).faces(">Z").edges().chamfer(2.0).faces("<Z").edges().chamfer(0.6)
-    t = t.cut(prism(oct_inset(P_SPEC, 12), z1 - 1.0, z1 + 1))          # 1 mm rubber-mat recess
-    for x in C10_HOLES_FREE:
-        t = t.cut(csk_down(x, PC_Y, z1 - 1.0, M4_CLR, 8.6, 10))
-    return t
-
 # ============================================================== bowl scale
 def bowl_shelf():
     pl = oct_pts(-96, 96, 6, 165, 19, 4)
-    s_ = prism(pl, SH_Z, SH_Z + SH_T).faces(">Z").edges().chamfer(0.8)
-    blk = bx(12, 43, BOWL_Y - 10, BOWL_Y + 10, SH_Z + SH_T - 0.01, C1_Z).edges(">Z").chamfer(1.0)
+    z1 = SH_Z + SH_T
+    s_ = prism(pl, SH_Z, z1).faces("<Z").edges().chamfer(0.6)
+    ribs = None
+    for x in (-80.0, -40.0, 40.0, 80.0):                 # stiffening ribs on top (print upright)
+        r = bx(x - WALL / 2, x + WALL / 2, 20, 160, z1 - 0.01, z1 + SHELF_RIB_H)
+        ribs = r if ribs is None else ribs.union(r)
+    for y in (30.0, 130.0):
+        ribs = ribs.union(bx(-85, 85, y - WALL / 2, y + WALL / 2, z1 - 0.01, z1 + SHELF_RIB_H))
+    ribs = ribs.intersect(prism(oct_inset((-96, 96, 6, 165, 19, 4), 2), z1 - 1, z1 + SHELF_RIB_H + 1))
+    s_ = s_.union(ribs)
+    blk = bx(12, 43, BOWL_Y - 10, BOWL_Y + 10, z1 - 0.01, C1_Z).edges(">Z").chamfer(1.0)
     s_ = s_.union(blk)
     for x in C1_HOLES_FIX:
         s_ = s_.cut(cylz(x, BOWL_Y, SH_Z - 1, C1_Z + 1, M4_CLR))
     for s in (-1, 1):
         for y in (40, 150):
-            s_ = s_.cut(cylz(s * (HW - T - 4), y, SH_Z - 1, SH_Z + SH_T + 1, M3_CLR))
+            s_ = s_.cut(cylz(s * (HW - T - 4), y, SH_Z - 1, z1 + 1, M3_HOLE))
     # wire pass for the 1 kg cell
-    return s_.cut(bx(-8, 8, 150, 166, SH_Z - 1, SH_Z + SH_T + 1))
+    return s_.cut(bx(-8, 8, 150, 166, SH_Z - 1, z1 + SHELF_RIB_H + 1))
 
 def bowl_spacer():
     z0 = C1_Z + C1_H
@@ -531,7 +802,7 @@ def bowl_plate():
     p = cylz(0, BOWL_Y, z0, BOWL_Z0, 150).faces(">Z").chamfer(1.5).faces("<Z").chamfer(0.6)
     ring_id = 2 * (BOWL_BASE_R + (BOWL_TOP_R - BOWL_BASE_R) * 4 / BOWL_H + 0.3)   # clears the flared wall
     seat = cylz(0, 0, -60, 0, 2 * SEAT_R).faces(">Z").chamfer(1.0)
-    ring = cylz(0, 0, -0.01, 4, ring_id + 8).faces(">Z").chamfer(1.0)
+    ring = cylz(0, 0, -0.01, 4, ring_id + 2 * WALL).faces(">Z").chamfer(1.0)
     ring = ring.cut(cylz(0, 0, -1, 5, ring_id))
     seat = (seat.union(ring).rotate((0, 0, 0), (1, 0, 0), BOWL_TILT).translate(BOWL_SEAT))
     seat = seat.cut(bx(-100, 100, BOWL_Y - 100, BOWL_Y + 100, z0 - 100, z0))
@@ -539,6 +810,18 @@ def bowl_plate():
     for x in C1_HOLES_FREE:                 # M4 x16, head drops into a D9 well under the bowl
         p = p.cut(cylz(x, BOWL_Y, z0 - 1, z0 + 1, M4_CLR)).cut(cylz(x, BOWL_Y, z0 + PLT_T, z0 + 80, 9.0))
         p = p.cut(cylz(x, BOWL_Y, z0 - 1, z0 + PLT_T + 0.01, M4_CLR))
+    return p
+
+# ============================================================== expansion plate
+def expansion_plate():
+    """Adapter for new modules: screws to two rails (M3 at 40 mm), 10 mm M3 grid. Shown on
+    the left upper rails; print one per side as needed."""
+    y0, y1, z0, z1 = EXP_PLATE
+    x0 = -(HW - T - RAIL_D)
+    p = bx(x0, x0 + WALL, y0, y1, z0, z1).edges("|X").chamfer(3.0)
+    for y in range(int(RAIL_Y[0]), int(RAIL_Y[1]) + 1, 10):
+        for z in range(int(z0) + 5, int(z1) - 4, 10):
+            p = p.cut(cylx(y, z, x0 - 1, x0 + WALL + 1, M3_HOLE))
     return p
 
 # ============================================================== reference parts
@@ -562,7 +845,7 @@ def ref_parts():
     # --- 1 kg cell: STEP already Z-up; bar centre (0.36, 6.52)
     c1 = _step("loadcell_1kg.step").translate((-0.36, BOWL_Y - 6.52, C1_Z))
     r["ref_loadcell_1kg"] = c1
-    # --- GX16-5 panel socket in the right wall; nut moved behind a 3 mm wall
+    # --- GX16-5 panel socket in the right wall; nut moved behind the wall
     g = _step("gx16_5pin_socket.step").solids().vals()
     nut_shift = -(T - 0.6)          # nut 14.2..17.0 -> against the inner wall face
     parts = [s.translate(cq.Vector(0, nut_shift, 0)) if i == 8 else s for i, s in enumerate(g)]
@@ -582,8 +865,9 @@ def ref_parts():
                         .translate((TOF_X, TOF_PCB_Y, TOF_Z)))
     # RDM6300 reader: STEP already Z-up, long axis along Y
     r["ref_rdm6300_board"] = _step("rdm6300.step").translate((RDM_C[0], RDM_C[1], RDM_Z0 + RDM_PCB[2]))
-    r["ref_oled_ssd1306"] = bx(OLED_X - 13.65, OLED_X + 13.65, PT - 1.7, PT - 0.1, OLED_Z - 13.9, OLED_Z + 13.9)
-    r["ref_rdm6300_antenna"] = bx(-RFID_ANT[0] / 2, RFID_ANT[0] / 2, PT - RFID_ANT[2], PT,
+    yo = PT + OLED_STANDOFF
+    r["ref_oled_ssd1306"] = bx(OLED_X - 13.65, OLED_X + 13.65, yo, yo + 1.6, OLED_Z - 13.9, OLED_Z + 13.9)
+    r["ref_rdm6300_antenna"] = bx(-RFID_ANT[0] / 2, RFID_ANT[0] / 2, PT, PT + RFID_ANT[2],
                                   RFID_ZC - RFID_ANT[1] / 2, RFID_ZC + RFID_ANT[1] / 2)
     # --- steel bowl (100 base, 140 rim, 30 deep), tilted toward the cat
     o = cq.Solid.makeCone(BOWL_BASE_R, BOWL_TOP_R, BOWL_H, cq.Vector(0, 0, 0), cq.Vector(0, 0, 1))
@@ -594,24 +878,33 @@ def ref_parts():
 
 # ============================================================== build + export
 PRINT = {
-    "cabinet_body": cabinet_body, "front_panel": front_panel, "roof": roof,
-    "auger_tube": auger_tube, "auger_screw": auger_screw,
-    "hopper": hopper, "hopper_lid": hopper_lid, "motor_cover": motor_cover,
+    "cabinet_lower": cabinet_lower, "cabinet_upper": cabinet_upper,
+    "front_panel_lower": front_panel_lower, "front_panel_upper": front_panel_upper,
+    "roof": roof, "auger_tube": auger_tube, "auger_screw": auger_screw,
+    "hopper": hopper, "hopper_lid": hopper_lid,
+    "motor_cover": motor_cover, "cable_duct": cable_duct,
     "electronics_lid": electronics_lid,
-    "platform_base": platform_base, "platform_spacer": platform_spacer,
-    "platform_top": platform_top, "bowl_shelf": bowl_shelf,
+    "platform_base_far": platform_base_far, "platform_base_near": platform_base_near,
+    "platform_top_far": platform_top_far, "platform_top_near": platform_top_near,
+    "platform_spacer": platform_spacer, "bowl_shelf": bowl_shelf,
     "bowl_spacer": bowl_spacer, "bowl_plate": bowl_plate,
+    "rfid_antenna_clamp": rfid_antenna_clamp, "rfid_reader_tray": rfid_reader_tray,
+    "rfid_reader_clips": rfid_reader_clips, "expansion_plate": expansion_plate,
 }
 
+_SHELL, _FACE, _DARK, _BLUE, _SAGE = (0.92, 0.90, 0.86), (0.85, 0.45, 0.28), (0.30, 0.33, 0.38), (0.42, 0.55, 0.72), (0.47, 0.62, 0.50)
 COLORS = {   # warm white shell, terracotta face, slate-blue food path, sage scales
-    "cabinet_body": (0.92, 0.90, 0.86), "front_panel": (0.85, 0.45, 0.28),
-    "roof": (0.30, 0.33, 0.38), "auger_tube": (0.42, 0.55, 0.72),
-    "auger_screw": (0.25, 0.38, 0.60), "chute": (0.42, 0.55, 0.72),
-    "hopper": (0.92, 0.90, 0.86), "hopper_lid": (0.30, 0.33, 0.38),
-    "motor_cover": (0.30, 0.33, 0.38), "electronics_lid": (0.36, 0.40, 0.46), "platform_base": (0.30, 0.33, 0.38),
-    "platform_spacer": (0.90, 0.75, 0.25), "platform_top": (0.47, 0.62, 0.50),
-    "bowl_shelf": (0.60, 0.62, 0.66), "bowl_spacer": (0.90, 0.75, 0.25),
-    "bowl_plate": (0.47, 0.62, 0.50),
+    "cabinet_lower": _SHELL, "cabinet_upper": (0.88, 0.86, 0.82),
+    "front_panel_lower": _FACE, "front_panel_upper": (0.80, 0.42, 0.26),
+    "roof": _DARK, "auger_tube": _BLUE, "auger_screw": (0.25, 0.38, 0.60), "chute": _BLUE,
+    "hopper": _SHELL, "hopper_lid": _DARK,
+    "motor_cover": _DARK, "cable_duct": _DARK, "electronics_lid": (0.36, 0.40, 0.46),
+    "platform_base_far": _DARK, "platform_base_near": (0.34, 0.37, 0.42),
+    "platform_spacer": (0.90, 0.75, 0.25),
+    "platform_top_far": _SAGE, "platform_top_near": (0.52, 0.66, 0.55),
+    "bowl_shelf": (0.60, 0.62, 0.66), "bowl_spacer": (0.90, 0.75, 0.25), "bowl_plate": _SAGE,
+    "rfid_antenna_clamp": (0.90, 0.75, 0.25), "rfid_reader_tray": (0.90, 0.75, 0.25),
+    "rfid_reader_clips": (0.90, 0.75, 0.25), "expansion_plate": (0.55, 0.70, 0.85),
 }
 REF_COLORS = {"ref_bowl": (0.78, 0.80, 0.82), "ref_loadcell_10kg": (0.75, 0.76, 0.78),
               "ref_loadcell_1kg": (0.75, 0.76, 0.78), "ref_gx16_socket": (0.70, 0.70, 0.72)}
@@ -647,6 +940,28 @@ def clash_report(shapes, path):
         f.write(head + "\n".join(lines) + "\n")
     print(head + "\n".join(lines))
 
+MULTI_BODY = {"rfid_reader_clips"}      # two clips printed together
+
+def print_check(parts, path):
+    lines = [f"Build-volume check: every printed body must fit {BED:.0f} x {BED:.0f} x {BED:.0f} mm",
+             f"(Bambu Lab P2S bed 256 x 256 x 256). Wall / plate max {WALL} mm, M3 holes {M3_HOLE} mm.", ""]
+    import trimesh
+    bad = 0
+    for name, shp in parts.items():
+        m = trimesh.load(os.path.join(OUT, "stl", name + ".stl"))   # exact extents (OCC boxes are loose on lofts)
+        dx, dy, dz = m.extents
+        n_sol = len(shp.solids().vals())
+        ok = max(dx, dy, dz) <= BED + 0.01 and (n_sol == 1 or name in MULTI_BODY)
+        bad += not ok
+        lines.append(f"  {'OK  ' if ok else 'FAIL'} {name:20s} {dx:6.1f} x {dy:6.1f} x {dz:6.1f}"
+                     + ("" if n_sol == 1 else f"   {n_sol} pieces" + ("" if name in MULTI_BODY else " - UNEXPECTED")))
+    lines.insert(2, f"{len(parts) - bad} of {len(parts)} parts fit.")
+    txt = "\n".join(lines) + "\n"
+    with open(path, "w") as f:
+        f.write(txt)
+    print(txt)
+    return bad
+
 def main():
     parts = {}
     for name, fn in PRINT.items():
@@ -663,11 +978,7 @@ def main():
         assy.add(shp, name=name, color=cq.Color(*col))
     assy.save(os.path.join(OUT, "cat_feeder_assembly.step"))
 
-    print("\nPart sizes (mm):")
-    for name, shp in parts.items():
-        bb = solid_of(shp).BoundingBox()
-        print(f"  {name:18s} {bb.xlen:6.1f} x {bb.ylen:6.1f} x {bb.zlen:6.1f}")
-
+    print_check(parts, os.path.join(OUT, "print_check.txt"))
     clash_report({**parts, **refs}, os.path.join(OUT, "clash_report.txt"))
     render(list(PRINT), list(refs))
 
