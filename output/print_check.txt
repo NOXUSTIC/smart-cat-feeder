@@ -1,0 +1,28 @@
+Build-volume check: every printed body must fit 200 x 200 x 200 mm
+(Bambu Lab P2S bed 256 x 256 x 256). Wall / plate max 2.5 mm, M3 holes 3.0 mm.
+24 of 24 parts fit.
+
+  OK   cabinet_lower         200.0 x  197.5 x  135.0
+  OK   cabinet_upper         200.0 x  197.5 x  135.0
+  OK   front_panel_lower     171.0 x    5.5 x  150.0
+  OK   front_panel_upper     171.0 x    4.2 x  115.0
+  OK   roof                  200.0 x  200.0 x   81.5
+  OK   auger_tube             64.0 x   97.5 x   99.0
+  OK   auger_screw            39.0 x   91.5 x   39.0
+  OK   hopper                200.0 x  200.0 x  152.5
+  OK   hopper_lid            200.0 x  200.0 x   16.0
+  OK   motor_cover           100.0 x   52.0 x   70.0
+  OK   cable_duct             42.0 x   12.0 x  147.0
+  OK   electronics_lid       194.5 x   77.0 x    7.0
+  OK   platform_base_far     200.0 x  153.0 x   37.2
+  OK   platform_base_near    200.0 x  195.0 x   37.2
+  OK   platform_top_far      200.0 x  195.0 x   22.5
+  OK   platform_top_near     200.0 x  145.0 x   22.5
+  OK   platform_spacer        31.0 x   20.0 x   10.5
+  OK   bowl_shelf            192.0 x  159.0 x   12.0
+  OK   bowl_spacer            31.0 x   20.0 x    6.0
+  OK   bowl_plate            150.0 x  150.0 x   39.2
+  OK   rfid_antenna_clamp     67.0 x    2.5 x   10.0
+  OK   rfid_reader_tray       34.0 x   44.9 x   17.7
+  OK   rfid_reader_clips      33.0 x   42.5 x    2.5   2 pieces
+  OK   expansion_plate         2.5 x   54.0 x   80.0

@@ -9,17 +9,43 @@ Feeding amounts are guidelines only, not veterinary advice.
 
 | Build | Files | Notes |
 |---|---|---|
-| 3D-printed | `output/stl/` | Bevelled design; needs a 256 mm bed for the platform (or cut the platform top from sheet) |
+| 3D-printed (v8, Bambu Lab P2S) | `output/stl/` | Every part fits 200 x 200 x 200 mm. Walls 2.5 mm max. See `output/print_check.txt` |
 | Laser-cut 3 mm hardboard/MDF | `output/laser/` | Finger joints, kerf-compensated, 4 sheets of 600 x 400 mm |
 | Hand-cut 3 mm hardboard | `output/hardboard/` | Dimensioned PDF cut sheets + 1:1 A4 templates, battens |
 | Hopper in clear acrylic (laser) | `output/laser_hopper/` | 1 sheet of 900 x 600 or 4 of 600 x 400 |
 
+The laser and hardboard folders were generated from v7 and have not been regenerated for v8.
 All builds still 3D-print the auger, auger tube, motor cover and duct, bowl plate, spacers and the small blocks in
 `output/hardboard/printed_extras/`.
 
-## Key dimensions (current version, v7)
+## v8 print rules (Bambu Lab P2S)
 
-- Cabinet 200 x 200 x 265 mm, hopper on top (about 3 L), total height about 470 mm.
+- Every printed body fits a 200 x 200 x 200 mm box. `cat_feeder.py` measures each STL and writes
+  `output/print_check.txt`. The cat window (150 x 175) is unchanged.
+- Walls and plates are 2.5 mm max. The platform and bowl shelf are a 2.5 mm skin with 2.5 mm ribs.
+- M3 clearance holes are 3.0 mm (`M3_HOLE`). Holes that an M3 screw threads into are 2.6 mm pilots
+  (`M3_PILOT`). The OLED keeps M2 pilots because its board has M2 holes.
+- Split parts:
+  - Cabinet at Z 130 (`cabinet_lower`, `cabinet_upper`): 6 side and 2 back bosses, M3 x 16 from above, and an
+    alignment sleeve.
+  - Front panel at Z 150: the lower half also screws into the upper cabinet, so it bridges the cabinet joint.
+  - Platform top and base in two halves each, joined by flanges with 4x M3 + nut.
+  - The hopper neck is now a riser on the auger tube, so the hopper is one part,
+    152.5 mm tall (about 2.8 L, funnel front wall 41 degrees).
+  - The motor-wire duct is its own part (`cable_duct`).
+- RFID: the antenna sits in a frame on the panel's inner face and is held by `rfid_antenna_clamp` (2x M3).
+  The RDM6300 reader goes in `rfid_reader_tray`, screwed to two bay-floor bosses (2x M3). Two clips
+  (`rfid_reader_clips`, 2x M3 x 8) hold the board's corners.
+- Space for new parts: vertical M3 rails (pilots every 10 mm) on both inner side walls at Y 135/175, Z 64-240,
+  in the space beside the auger. `expansion_plate` (10 mm M3 grid) screws to a rail pair. A 0.4 mm knock-out
+  for a second GX16 socket is on the left wall of the electronics bay.
+- Print orientation: the cabinet halves upright, the hopper upside down, the platform tops upside down
+  (ribs up), the panels face down. The auger tube stands on its flange and needs supports under the
+  spout and riser.
+
+## Key dimensions (v7, unchanged in v8)
+
+- Cabinet 200 x 200 x 265 mm (printed in two halves), hopper on top (about 2.8 L), total height about 430 mm.
 - Cat window 150 x 175 mm, 60-235 mm above the floor (sill 19 mm above the platform).
   Checked with a real cat model (`tools/cat_fit.py`): head and neck clear every edge by 9.8 mm or more, and the
   nose reaches the food.
@@ -48,7 +74,7 @@ python -m venv .venv && .venv\Scripts\pip install cadquery trimesh matplotlib nu
   for the renders.
 - `output/`: generated files. The clash check leaves one known 18.6 mm³ overlap: the auger's D-flat bore against
   the motor shaft, which is modelled round in the vendor STEP.
-- `original/`: earlier versions. v1 is the original upload. v6_porch is the bowl-outside variant.
+- `original/`: earlier versions. v1 is the original upload, v7 is the last single-piece-cabinet version. v6_porch is the bowl-outside variant.
 - `tools/`: renderers, the cat-pose search, laser/hardboard generators, and the one-off patch scripts used during
   the redesign.
 
