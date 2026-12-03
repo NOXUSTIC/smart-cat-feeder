@@ -12,9 +12,13 @@ Feeding amounts are guidelines only, not veterinary advice.
 | 3D-printed (v8, Bambu Lab P2S) | `output/stl/` | Every part fits 200 x 200 x 200 mm. Walls 2.5 mm max. See `output/print_check.txt` |
 | Laser-cut 3 mm hardboard/MDF | `output/laser/` | Finger joints, kerf-compensated, 4 sheets of 600 x 400 mm |
 | Hand-cut 3 mm hardboard | `output/hardboard/` | Dimensioned PDF cut sheets + 1:1 A4 templates, battens |
-| Hopper in clear acrylic (laser) | `output/laser_hopper/` | 1 sheet of 900 x 600 or 4 of 600 x 400 |
+| Hopper in clear acrylic (laser, v8) | `output/laser_hopper/` | 1 sheet of 900 x 600 or 2 of 600 x 400 + printed `hopper_adapter` |
+| Hopper in hand-cut 3 mm hardboard (v8) | `output/hardboard_hopper/` | Cut sheets + 1:1 A4 templates + printed `hopper_adapter`. Must be sealed food-safe |
 
-The laser and hardboard folders were generated from v7 and have not been regenerated for v8.
+The laser and hardboard **cabinet** folders (`output/laser/`, `output/hardboard/`) are still v7. Both sheet
+**hoppers** are v8. They use the same 8-sided shape and 150 mm height as the printed hopper (geometry in
+`tools/hopper_v8.py`) and fit the printed v8 roof through a small printed `hopper_adapter`. It sits in the roof
+slot on the auger-tube riser and holds the sheet hopper's 3 mm neck. Each holds about 2.3 L.
 All builds still 3D-print the auger, auger tube, motor cover and duct, bowl plate, spacers and the small blocks in
 `output/hardboard/printed_extras/`.
 
@@ -64,6 +68,7 @@ python -m venv .venv && .venv\Scripts\pip install cadquery trimesh matplotlib nu
 .venv\Scripts\python tools\hero.py          # angled hero image
 .venv\Scripts\python tools\laser.py --kerf 0.15 --sheet 600x400
 .venv\Scripts\python tools\laser_hopper.py --kerf 0.12 --sheet 900x600
+.venv\Scripts\python tools\hardboard_hopper.py
 .venv\Scripts\python tools\hardboard.py
 ```
 

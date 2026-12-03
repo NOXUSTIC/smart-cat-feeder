@@ -312,8 +312,8 @@ ASSEMBLY = [
 ]
 
 # ------------------------------------------------------------------ DXF + SVG layout
-def layout():
-    order = P
+def layout(panels=None):
+    order = panels or P
     xs, ys, row_h, x, y, maxw = {}, {}, 0, 0, 0, 900
     for p in order:
         if x + p.w > maxw:
@@ -325,13 +325,14 @@ def layout():
     return xs, ys
 
 
-def write_dxf(xs, ys):
+def write_dxf(xs, ys, panels=None, path=None):
+    panels = panels or P
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.MM
     for n, c, lt in (("CUT", 7, "CONTINUOUS"), ("DRILL", 5, "CONTINUOUS"), ("MARK", 8, "DASHED"), ("TEXT", 3, "CONTINUOUS")):
         doc.layers.add(n, color=c, linetype=lt)
     msp = doc.modelspace()
-    for p in P:
+    for p in panels:
         ox, oy = xs[p.name], ys[p.name]
         sh = lambda poly: [(x + ox, y + oy, 0, 0, b) for x, y, b in poly]
         msp.add_lwpolyline(sh(p.outline), format="xyseb", close=True, dxfattribs={"layer": "CUT"})
@@ -343,7 +344,7 @@ def write_dxf(xs, ys):
             msp.add_lwpolyline(sh(poly), format="xyseb", close=True, dxfattribs={"layer": "MARK"})
         msp.add_text(f"{p.name}  ({p.w:.1f} x {p.h:.1f})  x{p.qty}", height=5,
                      dxfattribs={"layer": "TEXT"}).set_placement((ox, oy - 9))
-    doc.saveas(os.path.join(OUT, "hardboard_panels.dxf"))
+    doc.saveas(path or os.path.join(OUT, "hardboard_panels.dxf"))
 
 
 def draw_panel(ax, p, ox=0, oy=0, lw=1.0, numbers=False):
@@ -362,15 +363,16 @@ def draw_panel(ax, p, ox=0, oy=0, lw=1.0, numbers=False):
         ax.plot([x + ox, x + ox], [y + oy - k, y + oy + k], color="#1f5fbf", lw=0.3)
 
 
-def write_svg(xs, ys):
-    xmax = max(xs[p.name] + p.w for p in P) + 10
-    ymax = max(ys[p.name] + p.h for p in P) + 10
+def write_svg(xs, ys, panels=None, path=None):
+    panels = panels or P
+    xmax = max(xs[p.name] + p.w for p in panels) + 10
+    ymax = max(ys[p.name] + p.h for p in panels) + 10
     fig = plt.figure(figsize=((xmax + 10) / 25.4, (ymax + 20) / 25.4))
     ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(-10, xmax); ax.set_ylim(-20, ymax); ax.set_aspect("equal"); ax.axis("off")
-    for p in P:
+    for p in panels:
         draw_panel(ax, p, xs[p.name], ys[p.name], lw=0.6)
         ax.text(xs[p.name], ys[p.name] - 8, f"{p.name} ({p.w:.1f} x {p.h:.1f})", fontsize=7)
-    fig.savefig(os.path.join(OUT, "hardboard_panels.svg"))
+    fig.savefig(path or os.path.join(OUT, "hardboard_panels.svg"))
     plt.close(fig)
 
 # ------------------------------------------------------------------ PDF cut sheets
@@ -385,6 +387,9 @@ def feature_rows(p):
     seen = {}
     for x, y, d, lab in sorted(p.holes, key=lambda h: (h[3], h[1], h[0])):
         rows.append(("hole", lab, f"D {d:.1f}", f"{x:.1f}", f"{y:.1f}", x, y))
+    if getattr(p, "list_corners", False):                  # non-rectangular outline: give every corner
+        for k, (x, y, _) in enumerate(p.outline):
+            rows.append(("corner", f"outline corner {chr(65 + k)}", "-", f"{x:.1f}", f"{y:.1f}", x, y))
     return rows
 
 
@@ -483,11 +488,11 @@ def panel_page(pdf, p):
     pdf.savefig(fig); plt.close(fig)
 
 
-def templates(pdfpath):
+def templates(pdfpath, panels=None):
     PWm, PHm, M, OV = 210.0, 297.0, 8.0, 10.0
     tw, th = PWm - 2 * M, PHm - 2 * M
     with PdfPages(pdfpath) as pdf:
-        for p in P:
+        for p in (panels or P):
             nx = max(1, math.ceil((p.w + 2 - OV) / (tw - OV)))
             ny = max(1, math.ceil((p.h + 2 - OV) / (th - OV)))
             for j in range(ny):
