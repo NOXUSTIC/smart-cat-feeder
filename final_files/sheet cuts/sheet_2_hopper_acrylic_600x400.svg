@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600.0mm" height="400.0mm" viewBox="0 0 600.000 400.000">
+<path d="M 6.000,394.000 L 6.000,225.295 L 156.167,224.051 L 156.167,264.139 L 6.000,394.000 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="81.08" y="276.86" font-family="Arial" font-size="3.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 81.08 276.86)">F3 56 deg</text>
+<text x="87.08" y="276.86" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 87.08 276.86)">inside face up</text>
+<path d="M 6.000,218.807 L 6.000,50.102 L 156.167,179.963 L 156.167,220.051 L 6.000,218.807 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="81.08" y="167.24" font-family="Arial" font-size="3.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 81.08 167.24)">F7 56 deg</text>
+<text x="87.08" y="167.24" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 87.08 167.24)">inside face up</text>
+<path d="M 310.287,227.880 L 310.287,394.000 L 160.167,394.000 L 160.167,227.880 L 310.287,227.880 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<path d="M 168.227,242.940 L 168.217,242.940 L 168.217,378.940 L 168.227,378.940 L 168.227,242.940" fill="none" stroke="#0000FF" stroke-width="0.05"/>
+<text x="304.23" y="310.94" font-family="Arial" font-size="3.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 304.23 310.94)">W1 (outside)</text>
+<text x="165.73" y="310.94" font-family="Arial" font-size="3.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 165.73 310.94)">FULL</text>
+<path d="M 160.167,223.880 L 160.167,50.157 L 285.610,122.984 L 285.610,151.053 L 160.167,223.880 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="222.89" y="137.02" font-family="Arial" font-size="3.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 222.89 137.02)">F5 86 deg</text>
+<text x="228.89" y="137.02" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 228.89 137.02)">inside face up</text>
+<path d="M 289.610,28.037 L 311.296,28.037 L 344.397,223.858 L 344.298,223.880 L 289.610,28.037 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="322.39" y="125.90" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle">F2 40 deg</text>
+<text x="322.39" y="131.90" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle">inside face up</text>
+<path d="M 314.287,256.032 L 328.907,256.032 L 374.059,393.963 L 373.962,394.000 L 314.287,256.032 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="347.78" y="324.95" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle">F4 65 deg</text>
+<text x="347.78" y="330.95" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle">inside face up</text>
+<path d="M 378.059,348.848 L 378.059,334.228 L 516.027,393.903 L 515.990,394.000 L 378.059,348.848 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="446.98" y="367.72" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 446.98 367.72)">F6 65 deg</text>
+<text x="452.98" y="367.72" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 452.98 367.72)">inside face up</text>
+<path d="M 156.120,21.940 L 156.120,46.102 L 6.000,46.102 L 6.000,21.940 L 156.120,21.940 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="150.06" y="34.02" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 150.06 34.02)">W2</text>
+<path d="M 544.188,394.000 L 520.027,394.000 L 520.027,243.880 L 544.188,243.880 L 544.188,394.000 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="532.11" y="387.94" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle">W8</text>
+<path d="M 310.240,6.947 L 310.240,24.037 L 160.120,24.037 L 160.120,6.947 L 310.240,6.947 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="304.18" y="15.49" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 304.18 15.49)">W4</text>
+<path d="M 464.360,6.947 L 464.360,24.037 L 314.240,24.037 L 314.240,6.947 L 464.360,6.947 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="458.30" y="15.49" font-family="Arial" font-size="2.5" fill="#0000FF" text-anchor="middle" transform="rotate(-90 458.30 15.49)">W6</text>
+<path d="M 166.155,43.102 L 160.120,37.067 L 160.120,28.982 L 220.240,28.982 L 220.240,37.067 L 214.205,43.102 L 208.240,43.102 L 208.240,46.102 L 198.120,46.102 L 198.120,43.102 L 182.240,43.102 L 182.240,46.102 L 172.120,46.102 L 172.120,43.102 L 166.155,43.102 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="190.18" y="40.04" font-family="Arial" font-size="3" fill="#0000FF" text-anchor="middle">L3</text>
+<path d="M 230.275,43.157 L 224.240,37.122 L 224.240,29.037 L 284.360,29.037 L 284.360,37.122 L 278.325,43.157 L 272.360,43.157 L 272.360,46.157 L 262.240,46.157 L 262.240,43.157 L 246.360,43.157 L 246.360,46.157 L 236.240,46.157 L 236.240,43.157 L 230.275,43.157 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="254.30" y="40.10" font-family="Arial" font-size="3" fill="#0000FF" text-anchor="middle">L3</text>
+<path d="M 514.480,330.228 L 468.360,330.228 L 468.360,318.108 L 514.480,318.108 L 514.480,330.228 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="491.42" y="324.17" font-family="Arial" font-size="3" fill="#0000FF" text-anchor="middle">N1</text>
+<path d="M 514.480,314.108 L 468.360,314.108 L 468.360,301.988 L 514.480,301.988 L 514.480,314.108 Z" fill="none" stroke="#FF0000" stroke-width="0.05"/>
+<text x="491.42" y="308.05" font-family="Arial" font-size="3" fill="#0000FF" text-anchor="middle">N1</text>
+</svg>

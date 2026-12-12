@@ -1,7 +1,8 @@
 # Smart Cat Feeding Station
 
-ESP32-S3 feeder that identifies each cat by its collar tag, weighs it, and serves a portion based on its weight.
-Hardware: VL53L0X wake-up sensor, RDM6300 + EM4100 collar tag, 10 kg platform load cell + HX711, NEMA 17 + A4988
+Cat feeder that identifies each cat by its collar tag, weighs it, and serves a portion based on its weight.
+Controllers: Arduino Mega 2560 (master: runs the feeder) + ESP32 DevKit V1 30-pin (slave: WiFi web page, log, clock).
+Hardware: VL53L0X wake-up sensor, PN532 NFC reader + 13.56 MHz NFC collar tag (NTAG / MIFARE), 10 kg platform load cell + HX711, NEMA 17 + A4988
 auger, 1 kg bowl load cell + HX711, SSD1306 OLED.
 Feeding amounts are guidelines only, not veterinary advice.
 
@@ -13,6 +14,7 @@ Feeding amounts are guidelines only, not veterinary advice.
 | Laser-cut 3 mm hardboard/MDF | `output/laser/` | Finger joints, kerf-compensated, 4 sheets of 600 x 400 mm |
 | Hand-cut 3 mm hardboard | `output/hardboard/` | Dimensioned PDF cut sheets + 1:1 A4 templates, battens |
 | Hopper in clear acrylic (laser, v8) | `output/laser_hopper/` | 1 sheet of 900 x 600 or 2 of 600 x 400 + printed `hopper_adapter` |
+| Flat parts in laser-cut 3 mm MDF (v8) | `output/laser_panels/` | Front panel, electronics lid, bowl shelf, platform top. 2 sheets of 600 x 400. Replaces 6 printed parts |
 | Hopper in hand-cut 3 mm hardboard (v8) | `output/hardboard_hopper/` | Cut sheets + 1:1 A4 templates + printed `hopper_adapter`. Must be sealed food-safe |
 
 The laser and hardboard **cabinet** folders (`output/laser/`, `output/hardboard/`) are still v7. Both sheet
@@ -37,9 +39,10 @@ All builds still 3D-print the auger, auger tube, motor cover and duct, bowl plat
   - The hopper neck is now a riser on the auger tube, so the hopper is one part,
     152.5 mm tall (about 2.8 L, funnel front wall 41 degrees).
   - The motor-wire duct is its own part (`cable_duct`).
-- RFID: the antenna sits in a frame on the panel's inner face and is held by `rfid_antenna_clamp` (2x M3).
-  The RDM6300 reader goes in `rfid_reader_tray`, screwed to two bay-floor bosses (2x M3). Two clips
-  (`rfid_reader_clips`, 2x M3 x 8) hold the board's corners.
+- NFC: the PN532 module lies flat under the front of the bowl shelf, antenna up, right under the cat's neck.
+  It sits in `nfc_holder`, held by `nfc_clips`, with 2x M3 x 12 up into two bosses on top of the shelf.
+- Electronics: the Mega sits on 6 standoffs, M3 screws. The ESP32 DevKit V1 goes in `esp32_tray` with
+  `esp32_clips` (two corner clips, 2x M3 x 8).
 - Space for new parts: vertical M3 rails (pilots every 10 mm) on both inner side walls at Y 135/175, Z 64-240,
   in the space beside the auger. `expansion_plate` (10 mm M3 grid) screws to a rail pair. A 0.4 mm knock-out
   for a second GX16 socket is on the left wall of the electronics bay.
@@ -55,7 +58,8 @@ All builds still 3D-print the auger, auger tube, motor cover and duct, bowl plat
   nose reaches the food.
 - Bowl inside the cabinet on the 1 kg cell, tilted 15 degrees toward the cat. Auger spout at the back of the bowl.
 - Platform 200 x 340 mm on the 10 kg cell. The eating cat keeps all four paws on it.
-- Electronics bay at the back under the bowl shelf. 12 V jack, rocker switch, USB-C and vents on the back.
+- Electronics bay at the back under the bowl shelf, 195 x 135 mm. 12 V jack, rocker switch, ESP32 micro-USB slot
+  and vents on the back. The Mega's USB-B port is reached through a slot in the bay's left wall.
   The motor wires run in a duct in the motor cover.
 
 ## Regenerating
@@ -69,6 +73,7 @@ python -m venv .venv && .venv\Scripts\pip install cadquery trimesh matplotlib nu
 .venv\Scripts\python tools\laser.py --kerf 0.15 --sheet 600x400
 .venv\Scripts\python tools\laser_hopper.py --kerf 0.12 --sheet 900x600
 .venv\Scripts\python tools\hardboard_hopper.py
+.venv\Scripts\python tools\laser_panels.py --kerf 0.15 --sheet 600x400   # flat parts in 3 mm MDF
 .venv\Scripts\python tools\hardboard.py
 ```
 
@@ -83,9 +88,18 @@ python -m venv .venv && .venv\Scripts\pip install cadquery trimesh matplotlib nu
 - `tools/`: renderers, the cat-pose search, laser/hardboard generators, and the one-off patch scripts used during
   the redesign.
 
+## Firmware and wiring
+
+- `firmware/mega_master/`: Arduino Mega sketch. Libraries: VL53L0X (Pololu), Adafruit SSD1306, Adafruit GFX.
+- `firmware/esp32_slave/`: ESP32 sketch (board "ESP32 Dev Module", esp32 core 3.x). Copy `secrets.example.h`
+  to `secrets.h` first. It is git-ignored.
+- `docs/WIRING.md`: pin map, power, the 5 V to 3.3 V divider on the serial link, A4988 current setting,
+  calibration and adding cats.
+- `docs/BOM_RoboticsBD.md`: parts list with RoboticsBD links and prices (about ৳8,000 without filament).
+
 ## Before you build
 
-- Check the board sizes (ESP32-S3 DevKitC-1, HX711, LM2596) against your actual boards.
-- RFID: the RDM6300 reads only about 1.5-3 cm with a collar coin tag. Test your tag at the sill before gluing the
-  antenna. It can't read implanted FDX-B microchips.
+- Check the board sizes (Mega 2560, ESP32 DevKit V1, HX711, LM2596) against your actual boards.
+- NFC: the PN532 reads a collar tag only within about 2-5 cm. Test your tag over the sill with the shelf in place
+  before final assembly. It reads 13.56 MHz tags only: not 125 kHz EM4100 tags or implanted microchips.
 - Calibrate the 10 kg platform with a known weight at the front, middle and back of the platform.
