@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "cat_feeder") (type "KiCad") (uri "${KIPRJMOD}/cat_feeder.pretty") (options "") (descr "Smart Cat Feeder modules"))
+)
