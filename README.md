@@ -33,7 +33,6 @@ SmartCatFeeder/
 │   ├── mega_master/             Arduino Mega 2560 sketch (runs the feeder)
 │   └── esp32_slave/             ESP32 sketch (WiFi web page, log, clock)
 ├── docs/                        wiring guide, parts list, course reports (docx/pdf), images, purchase invoice
-│   └── v9_flatpack/             reports for the PVC flat-pack design
 ├── cat_feeder.py                the parametric 3D model (CadQuery). Every dimension is a parameter
 ├── tools/                       renderers, PCB/schematic generators, checks
 ├── components/                  vendor STEP models (motor, load cells, sensors, PCB) and the cat model for renders
@@ -41,7 +40,6 @@ SmartCatFeeder/
     ├── stl/                     every part as modelled (not oriented for the bed)
     ├── reference/               bought parts as 3D models, for renders and clash checks
     ├── pcb_v9/                  controller PCB: KiCad project, gerbers, toner-transfer PDF, schematic
-    ├── flatpack_v9/             alternative design: CNC-cut PVC cabinet (not needed for the printed build)
     └── *.png, *.step, *.txt     renders, full assembly, print check, clash report
 ```
 

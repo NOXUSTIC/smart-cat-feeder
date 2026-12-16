@@ -21,7 +21,6 @@ EVERYTHING ELSE (one copy each, elsewhere in the repo)
   Reports              ../docs/  (CSE360 report, build documentation, component lists)
   Controller PCB       ../output/pcb_v9/  (KiCad project, gerbers, toner_transfer_B_Cu_1to1.pdf, schematic.pdf)
   Firmware             ../firmware/
-  PVC flat-pack design ../output/flatpack_v9/  a separate alternative design, not needed for the printed build
 
 Food storage: a 1 L PP food box screwed onto the roof (4x M3 x 10 + washers + nuts). There is no hopper.
 Platform extras: 4x M3 x 12 socket cap + 4x M3 washer (corner stops),
