@@ -1,2 +1,2 @@
-Laser flat parts in place, checked against 32 printed / reference parts: 1 clash(es) > 0.5 mm3
+Laser flat parts in place, checked against 33 printed / reference parts: 1 clash(es) > 0.5 mm3
   CLASH laser_FP     x platform_base_near            534.0 mm3

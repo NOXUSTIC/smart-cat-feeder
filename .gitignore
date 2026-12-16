@@ -7,3 +7,4 @@ firmware/esp32_slave/secrets.h
 *.kicad_prl
 fp-info-cache
 *-backups/
+~$*

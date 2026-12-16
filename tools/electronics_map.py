@@ -39,18 +39,19 @@ ax.annotate("partition", (-97, cf.BAY_Y0 + 1), (-140, cf.BAY_Y0 + 1), fontsize=8
 ax.text(-93, 28, "front area\n(under the\nbowl shelf)", fontsize=8, color="#8a7a5a", va="center")
 
 floor = [("ref_arduino_mega2560", "Arduino Mega 2560", "ctrl"),
-         ("ref_esp32_devkit_v1", "ESP32\nDevKit V1\n(esp32_tray)", "ctrl"),
-         ("ref_a4988", "A4988", "power"),
-         ("ref_lm2596", "LM2596\n12 V->5 V", "power"),
+         ("ref_controller_pcb", "controller PCB\nESP32 + A4988 on headers", "ctrl"),
+         ("ref_mp1584_1", "5V #1", "power"),
+         ("ref_mp1584_2", "5V #2", "power"),
+         ("ref_mp1584_3", "5V #3", "power"),
          ("ref_hx711_platform", "HX711 #1\n(platform)", "sense"),
          ("ref_hx711_bowl", "HX711 #2\n(bowl)", "sense")]
 for ref, lab, c in floor:
     (x0, y0, _), (x1, y1, _) = bb(ref)
     ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc=COL[c], alpha=0.28, ec=COL[c], lw=1.8))
-    if ref == "ref_a4988":
-        ax.annotate("A4988 motor driver", ((x0 + x1) / 2, y0), (25, 172), fontsize=8, color=COL[c], weight="bold",
-                    ha="center", arrowprops=dict(arrowstyle="-", color=COL[c], lw=0.8))
-    else:
+    if ref == "ref_mp1584_1":
+        ax.annotate("3x MP1584EN 12 V->5 V\n#1 ESP32, #2 Mega, #3 devices", (x1, y0), (135, 55), fontsize=8,
+                    color=COL[c], weight="bold", va="center", arrowprops=dict(arrowstyle="->", color=COL[c]))
+    if True:
         ax.text((x0 + x1) / 2, (y0 + y1) / 2, lab, fontsize=8.5, ha="center", va="center", color=COL[c], weight="bold")
 
 # shelf-level parts (dashed), labels outside with leaders
@@ -71,7 +72,7 @@ for ref, lab, tx in (("ref_dc_jack", "12 V jack", 105), ("ref_rocker_switch", "o
     ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="#bbb", alpha=0.5, ec="#777"))
     ax.annotate(lab, ((x0 + x1) / 2, y1), (tx, 228), fontsize=8, color="#444", ha="center",
                 arrowprops=dict(arrowstyle="->", color="#777"))
-ax.annotate("ESP32 USB slot\n(back wall)", (cf.USB_X, cf.CY1), (-55, 228), fontsize=8, ha="center", color=COL["ctrl"],
+ax.annotate("ESP32 USB slot\n(left wall)", (-cf.HW, cf.USB_Y), (-150, cf.USB_Y + 32), fontsize=8, ha="center", color=COL["ctrl"],
             arrowprops=dict(arrowstyle="->", color=COL["ctrl"]))
 ax.annotate("Mega USB slot\n(left wall)", (-cf.HW, cf.MEGA_USB_Y), (-140, cf.MEGA_USB_Y + 30), fontsize=8,
             color=COL["ctrl"], arrowprops=dict(arrowstyle="->", color=COL["ctrl"]))
@@ -141,10 +142,10 @@ ax3.annotate("VL53L0X + OLED (inside of the front panel, at the top)", (3, 250),
              weight="bold", color="#444", va="center", arrowprops=dict(arrowstyle="->", color="#444"))
 ax3.add_patch(Rectangle((cf.BAY_Y0, cf.BAY_Z1), cf.CY1 - cf.T - cf.BAY_Y0, 2.5, color="#5b6573"))
 ax3.add_patch(Rectangle((cf.BAY_Y0, 0), 2.4, cf.BAY_Z1, color="#555"))
-for ref, c in (("ref_arduino_mega2560", "ctrl"), ("ref_esp32_devkit_v1", "ctrl"), ("ref_a4988", "power"),
-               ("ref_lm2596", "power"), ("ref_hx711_platform", "sense")):
+for ref, c in (("ref_arduino_mega2560", "ctrl"), ("ref_controller_pcb", "ctrl"), ("ref_mp1584_1", "power"),
+               ("ref_hx711_platform", "sense")):
     side(ref, c, 0.3)
-ax3.annotate("ELECTRONICS BAY: Mega, ESP32, A4988, LM2596, 2x HX711\n(on the floor, under the electronics lid)",
+ax3.annotate("ELECTRONICS BAY: Mega, controller PCB (ESP32, A4988),\n3x MP1584EN, 2x HX711\n(on the floor, under the electronics lid)",
              (150, 20), (215, 20), fontsize=9, color=COL["ctrl"], weight="bold", va="center",
              arrowprops=dict(arrowstyle="->", color=COL["ctrl"]))
 ax3.text(-178, -22, "FRONT (cat)", ha="center", fontsize=10, weight="bold")

@@ -40,10 +40,11 @@ def load(path, name, kind):
 
 PRINTED = ["cabinet_lower", "cabinet_upper", "roof", "auger_tube", "auger_screw", "motor_cover", "cable_duct",
            "platform_base_far", "platform_base_near", "platform_spacer", "bowl_spacer", "bowl_plate",
-           "nfc_holder", "nfc_clips", "esp32_tray", "esp32_clips", "expansion_plate"]
+           "nfc_holder", "nfc_clips", "expansion_plate"]
 for n in PRINTED:
     load(os.path.join(OUT, "stl", n + ".stl"), n, "print")
-load(os.path.join(OUT, "laser_hopper", "hopper_adapter.stl"), "hopper_adapter", "print")
+if os.path.exists(os.path.join(OUT, "laser_hopper", "hopper_adapter.stl")):     # old sheet hopper (removed)
+    load(os.path.join(OUT, "laser_hopper", "hopper_adapter.stl"), "hopper_adapter", "print")
 for f in sorted(os.listdir(os.path.join(OUT, "laser_panels", "3d"))):
     load(os.path.join(OUT, "laser_panels", "3d", f), f[:-4], "mdf")
 for f in sorted(os.listdir(os.path.join(OUT, "reference"))):
@@ -82,9 +83,9 @@ GROUPS = [  # step, title, offset, members
     (1, "Platform base + 10 kg load cell + spacer", (0, -360, -40),
      ["platform_base_far", "platform_base_near", "ref_loadcell_10kg", "platform_spacer"]),
     (2, "Platform top: 2 MDF layers glued", (0, -360, 40), ["laser_P1", "laser_P2"]),
-    (3, "Cabinet lower + electronics bay (Mega, ESP32 tray, drivers, sockets)", (0, 0, 0),
-     ["cabinet_lower", "ref_arduino_mega2560", "ref_esp32_devkit_v1", "esp32_tray", "esp32_clips", "ref_a4988",
-      "ref_lm2596", "ref_hx711_platform", "ref_hx711_bowl", "ref_dc_jack", "ref_rocker_switch", "ref_gx16_socket"]),
+    (3, "Cabinet lower + electronics bay (Mega, controller PCB, 5 V modules, sockets)", (0, 0, 0),
+     ["cabinet_lower", "ref_arduino_mega2560", "ref_controller_pcb", "ref_mp1584_1", "ref_mp1584_2", "ref_mp1584_3",
+      "ref_hx711_platform", "ref_hx711_bowl", "ref_dc_jack", "ref_rocker_switch", "ref_gx16_socket"]),
     (4, "Electronics lid (MDF) + cable collar", (0, 0, 70), ["laser_EL", "laser_C1", "laser_C2"]),
     (5, "Bowl shelf (2 MDF layers) + NFC reader under it + 1 kg cell, bowl plate, bowl", (0, 0, 140),
      ["laser_S1", "laser_S2", "laser_B1", "laser_B2", "nfc_holder", "nfc_clips", "ref_pn532_nfc", "ref_loadcell_1kg",

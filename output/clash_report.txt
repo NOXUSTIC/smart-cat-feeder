@@ -1,2 +1,2 @@
-Interference check, 41 parts: 1 clash(es) > 0.5 mm3
+Interference check, 40 parts: 1 clash(es) > 0.5 mm3
   CLASH auger_screw              x ref_nema17_stepper            19.0 mm3

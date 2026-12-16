@@ -15,7 +15,7 @@ These replace 6 printed parts with flat laser-cut ones. Everything else stays 3D
 
 SHEETS (pick one)
   2 sheets of 600 x 400 mm (23.6 x 15.7 in): sheet_1_600x400 + sheet_2_600x400
-     sheet 2 is half empty: the laser shop can put the hopper lid (laser_files/lid_only) there
+     sheet 2 is half empty
   1 sheet of 900 x 600 mm (35.4 x 23.6 in): sheet_1_900x600
   DXF and SVG are the same drawing. Red = cut, blue = engrave (part labels). Kerf compensation 0.15 mm.
   Labels are engraved on faces that end up hidden (inside of the front panel, underside of the walking surface).
