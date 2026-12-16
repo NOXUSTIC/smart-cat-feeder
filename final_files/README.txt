@@ -15,8 +15,7 @@ IN THIS FOLDER
 EVERYTHING ELSE (one copy each, elsewhere in the repo)
   Wiring               ../docs/WIRING.md, ../docs/images/wiring_diagram.png,
                        ../docs/images/electronics_bay_wiring.png (bay layout under the lid)
-  Assembly pictures    ../docs/images/  (food box, cabinet joint, split parts, lid fixing, platform steps,
-                       overload stops)
+  Assembly pictures    ../docs/images/  (food box, cabinet joint, split parts, lid fixing, overload stops)
   Parts to buy         ../docs/BOM_RoboticsBD.md, ../docs/Cat_Feeder_Components_To_Buy.docx
   Invoice              ../docs/purchases/BOT-INV-26130743.pdf
   Reports              ../docs/  (CSE360 report, build documentation, component lists)
@@ -25,7 +24,5 @@ EVERYTHING ELSE (one copy each, elsewhere in the repo)
   PVC flat-pack design ../output/flatpack_v9/  a separate alternative design, not needed for the printed build
 
 Food storage: a 1 L PP food box screwed onto the roof (4x M3 x 10 + washers + nuts). There is no hopper.
-Platform extras: 2x aluminium angle 20x20x2 x 288 mm, 4x M3 x 12 socket cap + 4x M3 washer (corner stops),
+Platform extras: 4x M3 x 12 socket cap + 4x M3 washer (corner stops),
 2.5 mm hex key.
-
-Note: the Word reports in docs/ still describe the old hopper; the food box replaced it.
