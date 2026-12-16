@@ -4,18 +4,19 @@ SMART CAT FEEDER - FINAL 3D PRINT SET (everything printed, no laser cutting)
 Food-box version (no hopper), distance sensor centred. Every part fits a 200 x 200 x 200 mm bed,
 and each STL is already turned the way it should lie on the bed. Print each file once.
 
-TO PRINT (16 files, in this folder)
-  Cabinet      roof (upside down; if you already printed it, see already_printed/roof.3mf)
-  Front        front_panel_lower, front_panel_upper (outer face down)
-  Electronics  electronics_lid
-  Food path    motor_cover, cable_duct
+STILL TO PRINT (8 files, in this folder)
   Platform     platform_base_far, platform_base_near, platform_top_far, platform_top_near (walking face
                down, ribs up), platform_spacer
   Bowl         bowl_shelf, bowl_spacer, bowl_plate
-  NFC          nfc_holder, nfc_clips (one file, 2 clips)
 
-already_printed/   cabinet_lower, cabinet_upper, auger_tube, auger_screw (done; their M3 clearance holes are
-                   3.0 mm - see SCREW HOLES below), roof.3mf (Bambu Studio project of the roof)
+already_printed/   done, kept for reference (12 parts, 14 files):
+                   cabinet_lower, cabinet_upper, auger_tube, auger_screw (M3 clearance holes 3.0 mm - see
+                   SCREW HOLES below)
+                   roof, front_panel_lower, front_panel_upper, electronics_lid, motor_cover, cable_duct,
+                   nfc_holder, nfc_clips (3.4 mm holes)
+                   roof.3mf, cable_duct.3mf (Bambu Studio projects)
+                   nfc_holder is the 7.1 mm tall version for the real PN532 board (2026-12-17). A holder
+                   printed before then is 5 mm tall: the mode switch hits the shelf, so print it again.
 optional/expansion_plate.stl        only if you add parts to the side rails later
 PART_NOTES.txt     what each part is, sizes, food box, PCB mounting
 
@@ -30,6 +31,8 @@ JOINTS
   Food box: 4x M3 x 10 + washers + nuts through the box floor and the roof (box is PP: don't glue).
 
 SCREW HOLES (updated 2026-12-16)
-  M3 clearance holes are now 3.4 mm in every file in this folder (were 3.0 mm, too tight once printed).
+  M3 clearance holes are 3.4 mm in every file in this folder and in the 8 later parts in already_printed/
+  (were 3.0 mm, too tight once printed).
   M3 holes a screw threads into stay 2.6 mm - don't drill those.
-  Parts in already_printed/ still have 3.0 mm clearance holes: open them with a 3.2-3.5 mm drill by hand.
+  cabinet_lower, cabinet_upper, auger_tube and auger_screw still have 3.0 mm clearance holes: open them
+  with a 3.2-3.5 mm drill by hand.
