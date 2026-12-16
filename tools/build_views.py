@@ -1,22 +1,18 @@
-"""3D images of the final build, coloured by how each part is made:
-  3D printed (PLA) | laser-cut MDF | laser-cut clear acrylic | bought (electronics, load cells, motor, bowl)
+"""3D images of the final build, coloured by what each part is:
+  3D printed (PLA) | bought food box (clear PP) | bought (electronics, load cells, motor, bowl)
 
   python tools/build_views.py
     -> docs/images/build_3d_materials.png   assembled: front, rear, cut-away, with labels
     -> docs/images/build_assembly_exploded.png   exploded assembly with numbered steps
 
-Needs: cat_feeder.py and tools/laser_panels.py run first (STLs in output/), Chrome (three.js from a CDN).
+Needs: cat_feeder.py run first (STLs in output/stl and output/reference), Chrome (three.js from a CDN).
 """
 import base64, json, os, subprocess, sys
 import numpy as np
 import trimesh
-from shapely.geometry import Polygon
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "tools"))
-import cat_feeder as cf  # noqa: E402
-import hopper_v8 as hv  # noqa: E402
 
 OUT = os.path.join(HERE, "output")
 IMG = os.path.join(HERE, "docs", "images")
@@ -25,9 +21,8 @@ os.makedirs(IMG, exist_ok=True)
 
 KIND = {  # colour, opacity, legend text
     "print": ("#e8833a", 1.0, "3D printed (PLA)"),
-    "mdf": ("#c9a46a", 1.0, "Laser-cut 3 mm MDF"),
-    "acrylic": ("#7fc4ef", 0.38, "Laser-cut 3 mm clear acrylic"),
-    "bought": ("#4a4f57", 1.0, "Bought: electronics, load cells, motor, bowl"),
+    "box": ("#7fc4ef", 0.38, "Bought: 1 L clear food box"),
+    "bought": ("#4a4f57", 1.0, "Bought: electronics, load cells, motor, bowl, screws"),
 }
 
 # ------------------------------------------------------------------ meshes
@@ -39,66 +34,34 @@ def load(path, name, kind):
 
 
 PRINTED = ["cabinet_lower", "cabinet_upper", "roof", "auger_tube", "auger_screw", "motor_cover", "cable_duct",
-           "platform_base_far", "platform_base_near", "platform_spacer", "bowl_spacer", "bowl_plate",
-           "nfc_holder", "nfc_clips", "expansion_plate"]
+           "platform_base_far", "platform_base_near", "platform_spacer", "platform_top_far", "platform_top_near",
+           "electronics_lid", "bowl_shelf", "front_panel_lower", "front_panel_upper",
+           "bowl_spacer", "bowl_plate", "nfc_holder", "nfc_clips", "expansion_plate"]
 for n in PRINTED:
     load(os.path.join(OUT, "stl", n + ".stl"), n, "print")
-if os.path.exists(os.path.join(OUT, "laser_hopper", "hopper_adapter.stl")):     # old sheet hopper (removed)
-    load(os.path.join(OUT, "laser_hopper", "hopper_adapter.stl"), "hopper_adapter", "print")
-for f in sorted(os.listdir(os.path.join(OUT, "laser_panels", "3d"))):
-    load(os.path.join(OUT, "laser_panels", "3d", f), f[:-4], "mdf")
 for f in sorted(os.listdir(os.path.join(OUT, "reference"))):
-    load(os.path.join(OUT, "reference", f), f[:-4], "bought")
-
-
-def slab(pts, z0, z1):
-    """Convex plate (every outline used here is convex)."""
-    p = np.asarray(pts, float)[:, :2]
-    return trimesh.convex.convex_hull(np.vstack([np.c_[p, np.full(len(p), z0)], np.c_[p, np.full(len(p), z1)]]))
-
-
-# acrylic hopper: 8 walls, 8 funnel faces, neck; lid L1 + L2 + handle
-zt = hv.Z_ROOF + hv.BOX_H
-walls = [slab([hv.OUTER[i], hv.OUTER[(i + 1) % 8], hv.INNER[(i + 1) % 8], hv.INNER[i]], hv.Z_ROOF, zt)
-         for i in range(8)]
-faces = []
-for _, P in hv.funnel_faces():
-    P = np.asarray(P, float)
-    nrm = np.cross(P[1] - P[0], P[2] - P[0]); nrm /= np.linalg.norm(nrm)
-    if nrm[2] < 0:
-        nrm = -nrm
-    faces.append(trimesh.convex.convex_hull(np.vstack([P, P - nrm * hv.T])))
-nx, ny0, ny1, T = hv.SLOT_X / 2, hv.YC - hv.SLOT_Y / 2, hv.YC + hv.SLOT_Y / 2, hv.T
-neck = [trimesh.creation.box(bounds=b) for b in (
-    ((-nx - T, ny0 - T, hv.Z_NECK0), (nx + T, ny0, hv.ZB)), ((-nx - T, ny1, hv.Z_NECK0), (nx + T, ny1 + T, hv.ZB)),
-    ((-nx - T, ny0, hv.Z_NECK0), (-nx, ny1, hv.ZB)), ((nx, ny0, hv.Z_NECK0), (nx + T, ny1, hv.ZB)))]
-MESH["acrylic_hopper"] = (trimesh.util.concatenate(walls + faces + neck), "acrylic")
-lid = [slab(cf.PLAN, zt, zt + T), slab(cf.oct_inset(cf.PLAN_SPEC, T + 0.4), zt - T, zt)]
-MESH["acrylic_lid"] = (trimesh.util.concatenate(lid), "acrylic")
-MESH["acrylic_lid_handle"] = (trimesh.creation.box(bounds=((-30, cf.CY1 / 2 - 4.5, zt + T), (30, cf.CY1 / 2 + 4.5, zt + T + 14))),
-                              "acrylic")
+    load(os.path.join(OUT, "reference", f), f[:-4], "box" if f == "ref_food_box.stl" else "bought")
 
 # ------------------------------------------------------------------ groups (exploded offsets) and step text
 GROUPS = [  # step, title, offset, members
     (1, "Platform base + 10 kg load cell + spacer", (0, -360, -40),
      ["platform_base_far", "platform_base_near", "ref_loadcell_10kg", "platform_spacer"]),
-    (2, "Platform top: 2 MDF layers glued", (0, -360, 40), ["laser_P1", "laser_P2"]),
+    (2, "Platform top (2 printed halves)", (0, -360, 40), ["platform_top_far", "platform_top_near"]),
     (3, "Cabinet lower + electronics bay (Mega, controller PCB, 5 V modules, sockets)", (0, 0, 0),
      ["cabinet_lower", "ref_arduino_mega2560", "ref_controller_pcb", "ref_mp1584_1", "ref_mp1584_2", "ref_mp1584_3",
       "ref_hx711_platform", "ref_hx711_bowl", "ref_dc_jack", "ref_rocker_switch", "ref_gx16_socket"]),
-    (4, "Electronics lid (MDF) + cable collar", (0, 0, 70), ["laser_EL", "laser_C1", "laser_C2"]),
-    (5, "Bowl shelf (2 MDF layers) + NFC reader under it + 1 kg cell, bowl plate, bowl", (0, 0, 140),
-     ["laser_S1", "laser_S2", "laser_B1", "laser_B2", "nfc_holder", "nfc_clips", "ref_pn532_nfc", "ref_loadcell_1kg",
+    (4, "Electronics lid", (0, 0, 70), ["electronics_lid"]),
+    (5, "Bowl shelf + NFC reader under it + 1 kg cell, bowl plate, bowl", (0, 0, 140),
+     ["bowl_shelf", "nfc_holder", "nfc_clips", "ref_pn532_nfc", "ref_loadcell_1kg",
       "bowl_spacer", "bowl_plate", "ref_bowl"]),
     (6, "Cabinet upper", (0, 0, 280), ["cabinet_upper", "expansion_plate"]),
     (7, "Auger tube inside the upper cabinet", (0, 0, 280), ["auger_tube"]),
     (8, "Auger screw slides in from the back", (0, 90, 280), ["auger_screw"]),
     (9, "Motor + motor cover + cable duct (back)", (0, 170, 280), ["ref_nema17_stepper", "motor_cover", "cable_duct"]),
-    (10, "Front panel (MDF) with distance sensor + display", (0, -190, 0), ["laser_FP", "ref_vl53l0x", "ref_oled_ssd1306"]),
+    (10, "Front panel (2 printed parts) with distance sensor + display", (0, -190, 0),
+     ["front_panel_lower", "front_panel_upper", "ref_vl53l0x", "ref_oled_ssd1306"]),
     (11, "Roof", (0, 0, 360), ["roof"]),
-    (12, "Hopper adapter (in the roof slot)", (0, 0, 400), ["hopper_adapter"]),
-    (13, "Hopper (clear acrylic)", (0, 0, 460), ["acrylic_hopper"]),
-    (14, "Hopper lid (acrylic)", (0, 0, 560), ["acrylic_lid", "acrylic_lid_handle"]),
+    (12, "Food box + 4 x M3 x 10 screws", (0, 0, 440), ["ref_food_box", "ref_box_screws"]),
 ]
 grouped = {m for g in GROUPS for m in g[3]}
 missing = set(MESH) - grouped
@@ -260,36 +223,36 @@ def lab(index, names, text, small="", **kw):
 
 # ------------------------------------------------------------------ 1: assembled, three views
 data, ix = payload(False)
-P, M, A, B = "3D printed", "laser-cut MDF", "laser-cut acrylic", "bought"
+P, F, B = "3D printed", "bought, clear PP", "bought"
 W1, H1 = 2700, 1500
 views = [
     {"rect": [0, 0, 1000, 1400], "target": [0, -120, 200], "dir": [-700, -900, 560], "half": 400,
      "title": "Front", "labels": [
-        lab(ix, ["acrylic_lid"], "Hopper lid", A, pull=[-60, 40, 421]), lab(ix, ["acrylic_hopper"], "Hopper", A, pull=[-95, 20, 330]),
+        lab(ix, ["ref_food_box"], "Food box (1 L)", F, pull=[-60, 100, 330]),
         lab(ix, ["roof"], "Roof", P, pull=[-95, 120, 266]), lab(ix, ["cabinet_upper"], "Cabinet upper", P, pull=[-100, 100, 190]),
-        lab(ix, ["laser_FP"], "Front panel", M, side="R"), lab(ix, ["cabinet_lower"], "Cabinet lower", P, pull=[-100, 100, 60]),
-        lab(ix, ["laser_P2"], "Platform top", M + " (2 layers)"),
+        lab(ix, ["front_panel_upper", "front_panel_lower"], "Front panel", P, side="R"), lab(ix, ["cabinet_lower"], "Cabinet lower", P, pull=[-100, 100, 60]),
+        lab(ix, ["platform_top_near", "platform_top_far"], "Platform top", P, zmin=30),
         lab(ix, ["platform_base_near", "platform_base_far"], "Platform base", P, zmax=10),
         lab(ix, ["ref_oled_ssd1306"], "OLED display", B, side="R"),
         lab(ix, ["ref_vl53l0x"], "Distance sensor", B, side="R"),
         lab(ix, ["ref_bowl"], "Food bowl", B, side="R")]},
     {"rect": [1000, 0, 800, 1400], "target": [0, 40, 220], "dir": [700, 900, 520], "half": 360,
      "title": "Rear", "labels": [
-        lab(ix, ["acrylic_hopper"], "Hopper", A), lab(ix, ["roof"], "Roof", P),
+        lab(ix, ["ref_food_box"], "Food box (1 L)", F), lab(ix, ["roof"], "Roof", P),
         lab(ix, ["motor_cover"], "Motor cover", P), lab(ix, ["cable_duct"], "Cable duct", P),
         lab(ix, ["cabinet_upper"], "Cabinet upper", P, side="L"), lab(ix, ["cabinet_lower"], "Cabinet lower", P, side="L"),
         lab(ix, ["ref_dc_jack", "ref_rocker_switch"], "12 V jack + switch", B)]},
     {"rect": [1800, 0, 900, 1400], "target": [0, 40, 200], "dir": [1000, -250, 260], "half": 330, "section": True,
      "title": "Cut-away (left half)", "labels": [
-        lab(ix, ["acrylic_hopper"], "Hopper", A, side="L"), lab(ix, ["hopper_adapter"], "Hopper adapter", P, side="R"),
+        lab(ix, ["ref_food_box"], "Food box (1 L)", F, side="L"), lab(ix, ["ref_box_screws"], "4 x M3 x 10 box screws", B, side="R"),
         lab(ix, ["auger_tube"], "Auger tube", P, side="R"), lab(ix, ["auger_screw"], "Auger screw", P, side="R"),
         lab(ix, ["ref_nema17_stepper"], "Stepper motor", B, side="R"),
         lab(ix, ["bowl_plate"], "Bowl plate", P, side="L"), lab(ix, ["ref_loadcell_1kg"], "1 kg load cell", B, side="R"),
-        lab(ix, ["laser_S2", "laser_S1"], "Bowl shelf", M + " (2 layers)", side="L"),
+        lab(ix, ["bowl_shelf"], "Bowl shelf", P, side="L"),
         lab(ix, ["nfc_holder"], "NFC holder", P, side="L"), lab(ix, ["ref_pn532_nfc"], "PN532 NFC reader", B, side="L"),
-        lab(ix, ["laser_EL"], "Electronics lid", M, side="R"),
+        lab(ix, ["electronics_lid"], "Electronics lid", P, side="R"),
         lab(ix, ["ref_arduino_mega2560"], "Arduino Mega", B, side="L"),
-        lab(ix, ["laser_FP"], "Front panel", M, side="L", zmax=120)]},
+        lab(ix, ["front_panel_lower"], "Front panel", P, side="L", zmax=120)]},
 ]
 render(os.path.join(IMG, "build_3d_materials.png"), W1, H1, data,
        {"views": views, "legend": [40, 1440], "title": "", "title_at": [0, 0]})
@@ -302,11 +265,11 @@ ex_labels = []
 for s, t, off, members in GROUPS:
     kinds = sorted({KIND[MESH[n][1]][2].split(" (")[0].split(":")[0] for n in members})
     main = members[0]
-    side = "R" if s in (8, 9, 11, 12, 13, 14, 6, 7, 4, 5) else "L"
+    side = "R" if s in (4, 5, 6, 7, 8, 9, 11, 12) else "L"
     ex_labels.append({"ids": [ix[main]], "text": f"<b>{s}</b> &nbsp;" + t.split(" (")[0].split(":")[0],
                       "small": ", ".join(kinds), "kind": MESH[main][1], "side": side})
 views = [{"rect": [0, 0, 1900, 1940], "target": [0, -230, 440], "dir": [-750, -950, 520], "half": 700,
-          "title": "Assembly (exploded) - build from 1 to 14", "labels": ex_labels}]
+          "title": "Assembly (exploded) - build from 1 to 12", "labels": ex_labels}]
 render(os.path.join(IMG, "build_assembly_exploded.png"), W2, H2, data,
        {"views": views, "legend": [40, 1950], "steps": steps, "steps_at": [1930, 120],
         "title": "", "title_at": [0, 0]})
