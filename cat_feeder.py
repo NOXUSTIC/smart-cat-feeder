@@ -9,13 +9,14 @@ v8 print rules (checked at the end of every build):
     with room to spare.  The cat window (150 x 175) is unchanged.
   * every wall / plate is at most 2.5 mm (WALL).  Load-carrying plates are a 2.5 mm skin
     with 2.5 mm ribs.  Blocks, bosses, posts and spacers are not walls.
-  * M3 holes are 3.0 mm (M3_HOLE) for clearance.  Holes a screw threads into are 2.6 mm
+  * M3 holes are 3.4 mm (M3_HOLE) for clearance.  Holes a screw threads into are 2.6 mm
     pilots (M3_PILOT).
   * Bodies over 200 mm are split: cabinet (Z 130), front panel (Z 150), platform top and base
     (two halves each, bolted flanges).  The hopper neck moved into a riser on the auger
     tube.  The motor-wire duct is its own part.
-  * RFID: an antenna frame and clamp on the front panel, plus a reader tray screwed to the bay
-    floor with two clips.
+  * NFC: a PN532 module (13.56 MHz, built-in antenna) lies flat under the front of the bowl shelf,
+    antenna up, right below the cat's neck. Printed holder ring + 2 corner clips, 2x M3 x 12 into
+    bosses on top of the shelf.
   * Space for new parts: vertical M3 rails (10 mm pitch) on both inner side walls behind
     the bowl, plus an expansion plate with a 10 mm M3 grid.  A knock-out for a second
     GX16 socket is on the left wall of the electronics bay.
@@ -140,21 +141,21 @@ Z_SPLIT = 130.0                # cabinet: lower 0..130, upper 130..265
 P_SPLIT = 150.0                # front panel: lower 0..150, upper 150..265 (bridges the cabinet joint)
 
 # fasteners
-M3_HOLE, M3_PILOT, M3_HEAD = 3.0, 2.6, 6.6
+M3_HOLE, M3_PILOT, M3_HEAD = 3.4, 2.6, 6.6   # 3.4 clearance: printed holes come out ~0.2 small
 M3_CLR = M3_HOLE
 M2_PILOT, M4_CLR, M5_CLR = 1.8, 4.5, 5.5
 
 # cat opening (front panel) - unchanged
 OPEN_W, OPEN_H, OPEN_ZC, OPEN_R = 150.0, 175.0, 147.5, 22.0     # Z 60..235: head 91x61x44 + ears, checked with cat_fit.py
 # sensors on the front panel
-TOF_X, TOF_Z = -45.0, 250.0
+TOF_X, TOF_Z = 0.0, 250.0                        # centred above the window
 OLED_X, OLED_Z = 45.0, 250.0
 OLED_STANDOFF = 1.7                              # display glass sits between the panel and the PCB
-RFID_ZC = 42.0                                   # antenna centre, just under the (lower) sill
-RFID_ANT = (46.0, 32.0, 3.0)                     # RDM6300 coil PCB
-RFID_MOD = (38.5, 19.0, 9.5)                     # RDM6300 reader board
-RFID_FRAME_W, RFID_GAP = 1.2, 0.4                # antenna frame wall / clearance
-RFID_CLAMP_X = 29.5                              # M3 clamp screws at +-29.5
+NFC_C = (0.0, 30.5)                              # PN532 centre (x, y), under the front of the bowl shelf
+NFC_PCB = (43.0, 40.6, 1.6)                      # PN532 NFC module V3, 42.7 (x) x 40.4 (y): the board is the antenna
+NFC_PAD = 3.4                                    # corner pads: room for the parts on the upper side (toward the cat)
+NFC_FRAME_W, NFC_GAP = 1.2, 0.4                  # holder ring wall / clearance
+NFC_CLIPS = ((1, 1), (-1, -1))                   # corner clips (x side, y side): M3 x 12 up into the shelf bosses
 
 # NEMA 17 (from nema17_stepper.step)
 NEMA_FACE, NEMA_BODY = 42.3, 44.0
@@ -175,6 +176,16 @@ INLET_Y = 168.0
 SLOT_IN = (28.0, 40.0)          # hopper outlet (inner X x Y)
 NECK_WALL = WALL
 NECK_Z0 = H                     # hopper neck = roof thickness; the tube riser comes up to H
+
+# food container. "box": a bought PP food box (1 L) stands on the roof, its floor screwed to it (4x M3), and
+# drains through a hole in its floor straight into the auger-tube riser. "printed": the printed hopper + lid.
+HOPPER = "box"
+BOX_BOT, BOX_TOP, BOX_H = (147.0, 95.0), (175.0, 120.0), 70.0   # measured: floor, rim (lid), height incl. lid
+BOX_HOLE_END = 25.0             # hole edge to the box's back end (as marked on the box)
+BOX_WALL = 1.0
+BOX_Y1 = INLET_Y + SLOT_IN[1] / 2 + NECK_WALL + BOX_HOLE_END    # back end of the box floor (215.5)
+BOX_Y0 = BOX_Y1 - BOX_BOT[0]
+BOX_SCREWS = [(sx * 28.0, y) for sx in (-1, 1) for y in (BOX_Y0 + 20.0, 180.0)]   # M3 x 10 + washer + nut
 
 # hopper
 HZ0 = ROOF_Z1
@@ -207,7 +218,12 @@ C10_HOLES_FREE = (-35.0, -20.0)                  # M4
 PB_T, PFB_H, PSP_H, PTOP_T = WALL, 12.5, 10.5, WALL
 C10_Z = PB_T + PFB_H                             # 15
 PTOP_Z0 = C10_Z + C10 + PSP_H                    # 38.2 (walking surface stays at 40.7)
-OVERLOAD_GAP = 1.0                               # stops engage before the cell is overloaded
+OVERLOAD_GAP = 1.0                               # old fixed-post gap (legacy v7 laser / hardboard tools)
+# adjustable corner stops: M3 x 12 socket cap self-tapped into the post, head = stop, gap set to 0.5 mm
+# from above with a 2.5 mm hex key through a 3 mm hole in the top (1 turn of M3 = 0.5 mm)
+STOP_POST_TOP = PTOP_Z0 - 6.2                    # 32.0: post 6 mm shorter than the old fixed stop
+STOP_PILOT_DEPTH = 12.0
+STOP_KEY_HOLE = 3.0
 PTOP_RIB_H, PTOP_FLANGE_H = 10.0, 20.0
 PBASE_SKIRT_H, PBASE_FLANGE_H = 8.0, 12.0
 PTOP_SPLIT = PC_Y + 25.0                         # -153: far half 195, near half 145 deep
@@ -219,18 +235,43 @@ GX_Y, GX_Z, GX_HOLE = 134.0, 25.0, 16.2      # inside the bay
 KO_Y, KO_Z = 134.0, 18.0                     # knock-out for a 2nd GX16 on the left wall
 
 # electronics bay (sealed from food dust): partition + lid, under the bowl shelf
-BAY_Y0 = 120.0                  # partition Y 120..122.4
+BAY_Y0 = 60.0                   # partition Y 60..62.4: bay is 195 x 135 for the Arduino Mega + controller PCB
 BAY_Z1 = 38.0                   # lid sits on top of this
 BOARD_Z = T + 6                 # top of the standoffs
-# name: (centre x, centre y, size x, size y, height)  - VERIFY envelopes vs your boards
+# small boards on 4 corner standoffs. name: (centre x, centre y, size x, size y, height) - VERIFY vs your boards
 BOARDS = {
-    "esp32s3_devkitc1": (-59.3, 160.0, 25.4, 70.0, 12.0),   # USB-C toward the back wall
-    "hx711_platform":   (-20.0, 150.0, 34.0, 21.0, 4.0),
-    "hx711_bowl":       (-20.0, 180.0, 34.0, 21.0, 4.0),
-    "a4988":            (25.0, 180.0, 20.3, 15.2, 10.0),
-    "lm2596":           (68.0, 160.0, 43.0, 21.0, 14.0),
+    "hx711_platform":   (67.5, 141.0, 21.0, 34.0, 4.0),     # turned 90 deg, beside the GX16 platform-cable socket
+    "hx711_bowl":       (74.0, 170.5, 34.0, 21.0, 4.0),     # in front of the 12 V jack and the rocker switch
 }
-USB_X, USB_Z = -59.3, BOARD_Z + 3.5       # USB-C slot in the back wall
+# 3 x MP1584EN fixed 5 V buck (22.2 x 17, no holes): foam tape on the floor, right of the Mega.
+# #1 -> PCB J9 (ESP32), #2 -> Mega 5V/GND pins, #3 -> PCB J3 (devices). name: (centre x, centre y, size x, size y, height)
+PADS = {f"mp1584_{i + 1}": (71.1, 74.5 + 20.0 * i, 22.2, 17.0, 5.5) for i in range(3)}
+# Arduino Mega 2560 R3 (master): 101.6 x 53.34, M3 holes from the official drawing. Local origin = the corner at
+# the USB/power-jack end on the power-header edge; local +x runs to the far end, +y to the digital-header edge.
+MEGA_O = (-90.0, BAY_Y0 + 4.4)           # USB-B end at the LEFT wall (slot for programming)
+MEGA_PCB = (101.6, 53.34, 1.6)
+MEGA_HOLES = ((13.97, 2.54), (15.24, 50.8), (66.04, 7.62), (66.04, 35.56), (90.17, 50.8), (96.52, 2.54))
+MEGA_USB = (-6.35, 9.9, 32.4, 44.4, 10.9)       # USB-B socket: local x0, x1, y0, y1, height (VERIFY)
+MEGA_JACK = (-1.8, 12.5, 3.3, 12.3, 11.0)        # DC jack (unused: the Mega is fed 5 V from MP1584 #2)
+MEGA_USB_Y = MEGA_O[1] + (MEGA_USB[2] + MEGA_USB[3]) / 2
+MEGA_USB_Z = BOARD_Z + MEGA_PCB[2] + MEGA_USB[4] / 2
+# Controller PCB (output/pcb_v9, KiCad): 145 x 60 x 1.6, ESP32 DevKit V1 + A4988 in female headers, all screw
+# terminals and signal headers. It sits behind the Mega on 4 printed M3 standoffs (same height as the Mega's).
+# Board coords (u right, v down from the power-terminal edge) -> world: x = CTRL_X0 + u, y = CTRL_YT - v.
+# The power terminals face the back wall (12 V jack), the signal headers face the Mega, the ESP32 USB the left wall.
+CTRL_PCB = (145.0, 60.0, 1.6)
+CTRL_X0, CTRL_YT = -96.0, 180.0
+CTRL_HOLES = ((5.0, 5.0), (140.0, 5.0), (5.0, 55.0), (140.0, 55.0))
+CTRL_STEP = "controller_pcb_v9.step"            # kicad-cli pcb export step --user-origin 50x50mm (board corner = 0,0)
+SOCKET_H, MODULE_PINS_H = 8.5, 2.5              # female header height, plastic spacer of a module's own pins
+MODULE_Z0 = BOARD_Z + CTRL_PCB[2] + SOCKET_H + MODULE_PINS_H     # underside of the ESP32 / A4988 module
+ESP_PCB = (28.3, 51.5, 1.6)                     # ESP32 DevKit V1 30-pin, long axis along x, USB end to the left
+ESP_C = (CTRL_X0 + 30.78, CTRL_YT - 28.70)      # centre of the two 1.0 in pin rows on the PCB
+ESP_Z0 = MODULE_Z0
+ESP_ROWS = 25.4                                 # pin-row spacing on the PCB (alt 0.9 in row also drilled)
+A4988_C = (CTRL_X0 + 108.89, CTRL_YT - 29.35)   # A4988 carrier 20.3 x 15.2, + heatsink
+USB_X, USB_Y = -HW, ESP_C[1]                    # ESP32 micro-USB slot in the LEFT wall (programming)
+USB_Z = ESP_Z0 + ESP_PCB[2] + 1.5
 DC_X, SW_X, PWR_Z = 75.0, 50.0, 20.0      # 12 V jack (D11) + KCD1 rocker (19 x 13 cut-out)
 DUCT_HALF, DUCT_Y1 = 10.0, CY1 + 12.0     # motor cable duct on the outside of the back wall
 DUCT_Z0 = 22.0
@@ -243,14 +284,6 @@ TOF_HOLE_DX = 9.7
 TOF_STANDOFF = 1.2                      # PCB on two M3 bosses, chip pokes into the window
 TOF_PCB_Y = PT + TOF_STANDOFF           # PCB front face
 
-# RDM6300 (rdm6300.step): PCB 19 x 38.5 x 1.69, no mounting holes, header pins 8.4 mm below.
-# Held by a printed tray (screwed to two floor bosses) with end cradles and two corner clips.
-RDM_C = (25.0, 146.0)
-RDM_PCB = (19.0, 38.5, 1.69)
-RDM_Z0 = T + 19.0                       # PCB underside (Dupont plugs fit under it)
-TRAY_Z0 = T + 3.0                       # tray plate sits on 3 mm floor bosses
-TRAY_HOLES = ((-14.0, -8.0), (14.0, 8.0))      # relative to RDM_C
-RDM_CLIPS = ((1, 1), (-1, -1))                 # (x side, y end) of the two corner clips
 
 # expansion rails (space for new parts), both inner side walls, upper cabinet + lower
 RAIL_Y = (135.0, 175.0)
@@ -381,7 +414,7 @@ def cabinet_full():
 
     # ---- electronics bay: partition (floor notch for the front-panel cables)
     part = bx(-HW + T - 0.5, HW - T + 0.5, BAY_Y0, BAY_Y0 + 2.4, T - 0.5, BAY_Z1)
-    part = part.cut(bx(-90, -74, BAY_Y0 - 1, BAY_Y0 + 4, T, T + 12))
+    part = part.cut(bx(55, 65, BAY_Y0 - 1, BAY_Y0 + 4, T, T + 12))      # front-panel wires
     body = body.union(part)
     # lid ledges with 45-deg undersides (right one starts behind the GX16 nut)
     for xs, y0 in ((-1, BAY_Y0 + 2), (1, GX_Y + 11)):
@@ -398,11 +431,16 @@ def cabinet_full():
                 px, py = cx + dx * (sx / 2 - 3), cy + dy * (sy / 2 - 3)
                 body = body.union(cylz(px, py, T - 0.5, BOARD_Z, 6)
                                   .cut(cylz(px, py, T + 1, BOARD_Z + 0.5, M3_PILOT)))
-    # RFID reader tray bosses (floor stays closed under the pilot)
-    rx, ry = RDM_C
-    for dx, dy in TRAY_HOLES:
-        body = body.union(cylz(rx + dx, ry + dy, T - 0.5, TRAY_Z0, 7.0)
-                          .cut(cylz(rx + dx, ry + dy, 1.0, TRAY_Z0 + 1, M3_PILOT)))
+    # Arduino Mega standoffs on its own 6 holes
+    for hx_, hy_ in MEGA_HOLES:
+        px, py = MEGA_O[0] + hx_, MEGA_O[1] + hy_
+        body = body.union(cylz(px, py, T - 0.5, BOARD_Z, 6)
+                          .cut(cylz(px, py, T + 1, BOARD_Z + 0.5, M3_PILOT)))
+    # controller PCB standoffs: 4 x M3 pilot, same height as the Mega's
+    for u, v in CTRL_HOLES:
+        px, py = CTRL_X0 + u, CTRL_YT - v
+        body = body.union(cylz(px, py, T - 0.5, BOARD_Z, 7.0)
+                          .cut(cylz(px, py, T + 1, BOARD_Z + 0.5, M3_PILOT)))
 
     # ---- back wall
     yb0, yb1 = CY1 - T - 1, CY1 + 1
@@ -418,10 +456,12 @@ def cabinet_full():
     # power input panel: 12 V jack + rocker switch, USB-C for programming, low vents
     body = body.cut(cyly(DC_X, PWR_Z, yb0, yb1, 11.0))
     body = body.cut(bx(SW_X - 6.5, SW_X + 6.5, yb0, yb1, PWR_Z - 9.6, PWR_Z + 9.6))
-    body = body.cut(bx(USB_X - 6.5, USB_X + 6.5, yb0, yb1, USB_Z - 4, USB_Z + 4))
     for k in range(4):
-        x = -44 + k * 6
+        x = -84 + k * 6
         body = body.cut(bx(x - 1.5, x + 1.5, yb0, yb1, 8, 30))
+    # left wall: Arduino Mega USB-B and ESP32 micro-USB (programming)
+    body = body.cut(bx(-HW - 1, -HW + T + 1, USB_Y - 6, USB_Y + 6, USB_Z - 4.5, USB_Z + 4.5))
+    body = body.cut(bx(-HW - 1, -HW + T + 1, MEGA_USB_Y - 8, MEGA_USB_Y + 8, MEGA_USB_Z - 7, MEGA_USB_Z + 7))
     # right wall: GX16 socket (platform load cell)
     body = body.cut(cylx(GX_Y, GX_Z, HW - T - 1, HW + 1, GX_HOLE))
     # left wall: knock-out for a 2nd GX16 (0.4 mm skin, push out when needed)
@@ -468,17 +508,6 @@ def front_panel_full():
     for dx in (-11.75, 11.75):
         for dz in (-11.9, 11.9):
             p = p.cut(cyly(OLED_X + dx, OLED_Z + dz, 0.5, PT + OLED_STANDOFF + 0.1, M2_PILOT))
-    # RDM6300 antenna: frame on the inner face + two M3 bosses for the clamp bar
-    ax, az = RFID_ANT[0] / 2 + RFID_GAP, RFID_ANT[1] / 2 + RFID_GAP
-    fw, fy1 = RFID_FRAME_W, PT + RFID_ANT[2]
-    frame = bx(-ax - fw, ax + fw, PT - 0.01, fy1, RFID_ZC - az - fw, RFID_ZC + az + fw)
-    frame = frame.cut(bx(-ax, ax, PT, fy1 + 1, RFID_ZC - az, RFID_ZC + az))
-    frame = frame.cut(bx(-4, 4, PT, fy1 + 1, RFID_ZC - az - fw - 1, RFID_ZC - az + 0.1))   # coil leads
-    for s in (-1, 1):
-        frame = frame.union(cyly(s * RFID_CLAMP_X, RFID_ZC, PT - 0.01, fy1, 7.0))
-    p = p.union(frame)
-    for s in (-1, 1):
-        p = p.cut(cyly(s * RFID_CLAMP_X, RFID_ZC, 0.5, fy1 + 1, M3_PILOT))
     # M3 into the cabinet bosses: countersunk at the corners, pan head beside the window
     for s in (-1, 1):
         for zc in (15.0, H - 13.0):
@@ -500,46 +529,39 @@ def front_panel_lower():
 def front_panel_upper():
     return zcut(_panel(), P_SPLIT, H + 1)
 
-def rfid_antenna_clamp():
-    y0 = PT + RFID_ANT[2]
-    c = bx(-RFID_CLAMP_X - 4, RFID_CLAMP_X + 4, y0, y0 + WALL, RFID_ZC - 5, RFID_ZC + 5)
-    c = c.edges("|Y").chamfer(2.0)
-    for s in (-1, 1):
-        c = c.cut(cyly(s * RFID_CLAMP_X, RFID_ZC, y0 - 1, y0 + WALL + 1, M3_HOLE))
-    return c
+def _nfc_pts():
+    """Clip / screw points: beside two diagonal corners of the board."""
+    hx, hy = NFC_PCB[0] / 2, NFC_PCB[1] / 2
+    return [(NFC_C[0] + sx * (hx + 3.5), NFC_C[1] + sy * (hy - 1.0), sx, sy) for sx, sy in NFC_CLIPS]
 
-# ============================================================== RFID reader tray
-def rfid_reader_tray():
-    rx, ry = RDM_C
-    hx, hy = RDM_PCB[0] / 2, RDM_PCB[1] / 2
-    ytop = RDM_Z0 + RDM_PCB[2]                            # PCB top
-    t = bx(rx - 17, rx + 17, ry - hy - 3.2, ry + hy + 3.2, TRAY_Z0, TRAY_Z0 + WALL)
-    t = t.edges("|Z").chamfer(2.0)
-    for sy in (-1, 1):                                   # end cradles: 1.2 mm ledge + 3 mm wall
-        y_in, y_out = ry + sy * (hy - 1.2), ry + sy * (hy + 3.2)
-        cr = bx(rx - 8, rx + 8, min(y_in, y_out), max(y_in, y_out), TRAY_Z0 + 0.1, ytop)
-        cr = cr.cut(bx(rx - hx - 1, rx + hx + 1, ry - hy - 0.2, ry + hy + 0.2, RDM_Z0, ytop + 1))
-        t = t.union(cr.edges("|Z").chamfer(1.0))
-    for sx, sy in RDM_CLIPS:                             # clip bosses beside opposite corners
-        bxx, byy = rx + sx * (hx + 3.5), ry + sy * (hy - 1.0)
-        t = t.union(cylz(bxx, byy, TRAY_Z0 + 0.1, ytop, 6.5))
-        t = t.cut(cylz(bxx, byy, ytop - 8, ytop + 1, M3_PILOT))
-    for dx, dy in TRAY_HOLES:                            # to the floor bosses
-        t = t.cut(cylz(rx + dx, ry + dy, TRAY_Z0 - 1, ytop, M3_HOLE))
-    return t
+def nfc_holder():
+    """Ring under the bowl shelf. The PN532 sits on 4 corner pads with its parts side up, against the shelf."""
+    cx, cy = NFC_C
+    ax, ay = NFC_PCB[0] / 2 + NFC_GAP, NFC_PCB[1] / 2 + NFC_GAP
+    fw, zt = NFC_FRAME_W, SH_Z
+    z_pcb = zt - NFC_PAD - NFC_PCB[2]                      # board underside
+    h = bx(cx - ax - fw, cx + ax + fw, cy - ay - fw, cy + ay + fw, z_pcb, zt)
+    h = h.cut(bx(cx - ax, cx + ax, cy - ay, cy + ay, z_pcb - 1, zt + 1))
+    h = h.cut(bx(cx - 6, cx + 6, cy + ay - 0.1, cy + ay + fw + 1, z_pcb - 1, zt - 1.5))   # wires, toward the bay
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            xa, xb = sorted((cx + sx * ax, cx + sx * (ax - 4.5)))
+            ya, yb = sorted((cy + sy * ay, cy + sy * (ay - 4.5)))
+            h = h.union(bx(xa, xb, ya, yb, zt - NFC_PAD, zt))
+    for x, y, _, _ in _nfc_pts():
+        h = h.union(cylz(x, y, z_pcb, zt, 7.0)).cut(cylz(x, y, z_pcb - 1, zt + 1, M3_HOLE))
+    return h
 
-def rfid_reader_clips():
-    """Two clips (one STL): each holds one PCB corner down, M3 x 8 into the tray boss."""
-    rx, ry = RDM_C
-    hx, hy = RDM_PCB[0] / 2, RDM_PCB[1] / 2
-    z0 = RDM_Z0 + RDM_PCB[2]
+def nfc_clips():
+    """Two clips (one STL), each holding one PN532 corner up against its pads."""
+    hx, hy = NFC_PCB[0] / 2, NFC_PCB[1] / 2
+    z1 = SH_Z - NFC_PAD - NFC_PCB[2]
     out = None
-    for sx, sy in RDM_CLIPS:
-        bxx, byy = rx + sx * (hx + 3.5), ry + sy * (hy - 1.0)
-        xa, xb = sorted((rx + sx * (hx - 2.0), bxx + sx * 3.5))
-        ya, yb = sorted((ry + sy * (hy - 4.5), ry + sy * (hy + 2.0)))
-        c = bx(xa, xb, ya, yb, z0, z0 + WALL).edges("|Z").chamfer(1.0)
-        c = c.cut(cylz(bxx, byy, z0 - 1, z0 + 4, M3_HOLE))
+    for x, y, sx, sy in _nfc_pts():
+        xa, xb = sorted((NFC_C[0] + sx * (hx - 2.0), x + sx * 3.5))
+        ya, yb = sorted((NFC_C[1] + sy * (hy - 4.5), NFC_C[1] + sy * (hy + 2.0)))
+        c = bx(xa, xb, ya, yb, z1 - WALL, z1).edges("|Z").chamfer(1.0)
+        c = c.cut(cylz(x, y, z1 - WALL - 1, z1 + 1, M3_HOLE))
         out = c if out is None else out.union(c)
     return out
 
@@ -547,9 +569,16 @@ def rfid_reader_clips():
 def roof():
     r = prism(PLAN, ROOF_Z0, ROOF_Z1)
     r = r.faces(">Z").edges().chamfer(1.0).faces("<Z").edges().chamfer(0.8)
-    # hopper neck slot
-    neck_out = oct_inset(SLOT_SPEC_IN, -NECK_WALL - 0.3)
-    r = r.cut(prism(neck_out, ROOF_Z0 - 1, ROOF_Z1 + 1))
+    if HOPPER == "box":
+        # opening = the riser's bore; the top stays flat so the roof prints upside down with no supports.
+        # The 4 screws locate the box.
+        r = r.cut(prism(oct_inset(SLOT_SPEC_IN, -0.25), ROOF_Z0 - 1, ROOF_Z1 + 1))
+        for x, y in BOX_SCREWS:
+            r = r.cut(cylz(x, y, ROOF_Z0 - 1, ROOF_Z1 + 1, 3.3))
+    else:
+        # hopper neck slot
+        neck_out = oct_inset(SLOT_SPEC_IN, -NECK_WALL - 0.3)
+        r = r.cut(prism(neck_out, ROOF_Z0 - 1, ROOF_Z1 + 1))
     for s in (-1, 1):
         for y in (40.0, 160.0):
             xc = s * (HW - T - 5.5)
@@ -712,7 +741,8 @@ def _platform_base_full():
     for x in C10_HOLES_FIX:                               # M5 from below, counterbored
         b = b.cut(cylz(x, PC_Y, -1, C10_Z + 1, M5_CLR)).cut(cylz(x, PC_Y, -1, 4.0, 10.0))
     for x, y in POSTS:                                    # overload stops
-        post = cylz(x, y, PB_T - 0.01, PTOP_Z0 - OVERLOAD_GAP, 10).faces(">Z").chamfer(0.8)
+        post = cylz(x, y, PB_T - 0.01, STOP_POST_TOP, 10).faces(">Z").chamfer(0.8)
+        post = post.cut(cylz(x, y, STOP_POST_TOP - STOP_PILOT_DEPTH, STOP_POST_TOP + 1, M3_PILOT))
         b = b.union(post)
     for s in (-1, 1):                                     # lugs that bolt to the front panel
         lug = bx(s * 50 - 10, s * 50 + 10, P_SPEC[3] - 0.01, 0, 0, 28).edges("|Y").chamfer(3)
@@ -742,6 +772,8 @@ def _platform_top_full():
     t = t.union(ribs)
     for x in C10_HOLES_FREE:
         t = t.cut(csk_down(x, PC_Y, z1, M4_CLR, 8.6, 10))
+    for x, y in POSTS:                                    # hex-key access to the stop screws
+        t = t.cut(cylz(x, y, PTOP_Z0 - 1, z1 + 1, STOP_KEY_HOLE))
     return t
 
 def platform_base_far():
@@ -786,6 +818,10 @@ def bowl_shelf():
     for s in (-1, 1):
         for y in (40, 150):
             s_ = s_.cut(cylz(s * (HW - T - 4), y, SH_Z - 1, z1 + 1, M3_HOLE))
+    # NFC holder screws: M3 x 12 up through clip + ring into these bosses (blind, 1 mm cap)
+    for x, y, _, _ in _nfc_pts():
+        s_ = s_.union(cylz(x, y, z1 - 0.01, z1 + SHELF_RIB_H, 7.0))
+        s_ = s_.cut(cylz(x, y, SH_Z - 1, z1 + SHELF_RIB_H - 1.0, M3_PILOT))
     # wire pass for the 1 kg cell
     return s_.cut(bx(-8, 8, 150, 166, SH_Z - 1, z1 + SHELF_RIB_H + 1))
 
@@ -828,6 +864,78 @@ def expansion_plate():
 def _step(name):
     return cq.importers.importStep(os.path.join(COMP, name))
 
+def _pin_rows(x0, y_rows, n, z0, pitch=2.54):
+    """Male pin headers under a plug-in module: black plastic spacer (2.5) + pins reaching 6 mm into the socket."""
+    out = None
+    for y in y_rows:
+        sp = bx(x0 - 1.27, x0 + (n - 1) * pitch + 1.27, y - 1.25, y + 1.25, z0 - MODULE_PINS_H, z0)
+        for k in range(n):
+            x = x0 + k * pitch
+            sp = sp.union(bx(x - 0.32, x + 0.32, y - 0.32, y + 0.32, z0 - MODULE_PINS_H - 6.0, z0 + 1.6 + 2.5))
+        out = sp if out is None else out.union(sp)
+    return out
+
+def controller_modules(x0, y_top, z_under):
+    """The plug-in modules on the controller PCB, each standing in its soldered female headers.
+    Returns {name: shape}: the ESP32 DevKit V1 and the A4988 carrier with its finned heatsink."""
+    z0 = z_under + CTRL_PCB[2] + SOCKET_H + MODULE_PINS_H                 # module underside
+    zt = z0 + 1.6                                                          # module top face
+    # ESP32 DevKit V1 30-pin: 51.5 x 28.3, USB at the left (toward the wall), antenna to the right
+    ex, ey = x0 + 30.78, y_top - 28.70
+    l, w = ESP_PCB[1], ESP_PCB[0]
+    esp = bx(ex - l / 2, ex + l / 2, ey - w / 2, ey + w / 2, z0, zt)
+    esp = esp.union(bx(ex + l / 2 - 25.5, ex + l / 2, ey - 9, ey + 9, zt, zt + 0.8))          # WROOM-32 module
+    esp = esp.union(bx(ex + l / 2 - 25.0, ex + l / 2 - 7.5, ey - 8, ey + 8, zt + 0.8, zt + 3.2))  # its metal can
+    esp = esp.union(bx(ex - l / 2 - 1.0, ex - l / 2 + 4.6, ey - 3.8, ey + 3.8, zt, zt + 2.6))     # micro-USB
+    for s_ in (-1, 1):
+        esp = esp.union(bx(ex - l / 2 + 2.5, ex - l / 2 + 6.0, ey + s_ * 9.5 - 1.75, ey + s_ * 9.5 + 1.75,
+                           zt, zt + 1.5))                                                       # EN / BOOT
+    esp = esp.union(bx(ex - 12, ex - 5.5, ey - 2, ey + 1.5, zt, zt + 1.6))                    # 3.3 V regulator
+    esp_pins = _pin_rows(x0 + 13.0, (y_top - 16.0, y_top - 41.4), 15, z0)
+    # A4988 carrier 20.3 x 15.2, chip in the middle, stick-on heatsink 9 x 9 with 5 fins
+    ax_, ay_ = x0 + 108.89, y_top - 29.35
+    a49 = bx(ax_ - 10.15, ax_ + 10.15, ay_ - 7.6, ay_ + 7.6, z0, zt)
+    a49 = a49.union(bx(ax_ - 2.5, ax_ + 2.5, ay_ - 2.5, ay_ + 2.5, zt, zt + 0.9))              # driver chip
+    a49 = a49.union(cylz(ax_ + 7.0, ay_ + 4.5, zt, zt + 2.0, 3.2))                            # current-limit pot
+    a49_pins = _pin_rows(x0 + 100.0, (y_top - 23.0, y_top - 35.7), 8, z0)
+    hz = zt + 0.9
+    hs = bx(ax_ - 4.5, ax_ + 4.5, ay_ - 4.5, ay_ + 4.5, hz, hz + 1.2)
+    for k in range(5):
+        fx = ax_ - 4.5 + 0.35 + k * 2.075
+        hs = hs.union(bx(fx, fx + 0.7, ay_ - 4.5, ay_ + 4.5, hz + 1.2, hz + 6.0))
+    return {"esp32_devkit_v1": esp.union(esp_pins), "a4988_driver": a49.union(a49_pins), "a4988_heatsink": hs}
+
+def hx711_model(cx, cy, sx, sy, z):
+    """HX711 load-cell amp, 34 x 21 board on standoffs: chip, 4-pin (cell) + 4-pin (Mega) male headers at the
+    two short ends, pins standing up for Dupont plugs."""
+    long_x = sx > sy
+    b = bx(cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, z, z + 1.6)
+    b = b.union(bx(cx - 3, cx + 3, cy - 3, cy + 3, z + 1.6, z + 3.1))                         # HX711 chip
+    for e in (-1, 1):
+        for k in range(4):
+            o = (k - 1.5) * 2.54
+            px, py = ((cx + e * (sx / 2 - 1.8), cy + o) if long_x else (cx + o, cy + e * (sy / 2 - 1.8)))
+            b = b.union(bx(px - 1.27, px + 1.27, py - 1.27, py + 1.27, z + 1.6, z + 4.1))      # plastic
+            b = b.union(bx(px - 0.32, px + 0.32, py - 0.32, py + 0.32, z + 1.6, z + 1.6 + 11.0))  # pin
+    return b
+
+def mp1584_model(cx, cy, sx, sy, z):
+    """MP1584EN fixed 5 V buck, 22.2 x 17 on 1 mm foam tape: shielded inductor, chip, IN/OUT pads."""
+    z1 = z + 1.0
+    b = bx(cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, z1, z1 + 1.2)
+    b = b.union(bx(cx - 3.0, cx + 3.0, cy - 3.0, cy + 3.0, z1 + 1.2, z1 + 4.2))                # inductor
+    b = b.union(bx(cx + 4.5, cx + 7.5, cy - 1.5, cy + 1.5, z1 + 1.2, z1 + 2.2))                # MP1584 chip
+    return b
+
+def controller_pcb(x0, y_top, z_under):
+    """The populated controller PCB placed with its corner at (x0, y_top), underside at z_under:
+    KiCad STEP (board, soldered female headers, screw terminals, pin headers, R, C) + the plug-in modules."""
+    sol = _step(CTRL_STEP).solids().vals()
+    sol = [s_.translate(cq.Vector(x0, y_top, z_under)) for s_ in sol]
+    for m in controller_modules(x0, y_top, z_under).values():
+        sol += m.solids().vals()
+    return cq.Workplane("XY").add(cq.Compound.makeCompound(sol))
+
 def ref_parts():
     r = {}
     # --- NEMA 17 (vendor STEP). Dropped: GT2 pulley + set screw (14/15) and the
@@ -855,7 +963,22 @@ def ref_parts():
     r["ref_gx16_socket"] = gx
     # --- electronics (envelopes, VERIFY against your boards)
     for n, (cx, cy, sx, sy, hz) in BOARDS.items():
-        r["ref_" + n] = bx(cx - sx / 2, cx + sx / 2, cy - sy / 2, cy + sy / 2, BOARD_Z, BOARD_Z + hz)
+        r["ref_" + n] = hx711_model(cx, cy, sx, sy, BOARD_Z)
+    for n, (cx, cy, sx, sy, hz) in PADS.items():
+        r["ref_" + n] = mp1584_model(cx, cy, sx, sy, T)
+    r["ref_controller_pcb"] = controller_pcb(CTRL_X0, CTRL_YT, BOARD_Z)
+    # Arduino Mega: PCB, USB-B, DC jack, female headers along both long edges + the double row at the far end
+    mx, my = MEGA_O
+    zt = BOARD_Z + MEGA_PCB[2]
+    mega = bx(mx, mx + MEGA_PCB[0], my, my + MEGA_PCB[1], BOARD_Z, zt)
+    for x0, x1, y0, y1, h in (MEGA_USB, MEGA_JACK):
+        mega = mega.union(bx(mx + x0, mx + x1, my + y0, my + y1, zt, zt + h))
+    for y0, y1 in ((0.5, 3.0), (MEGA_PCB[1] - 3.0, MEGA_PCB[1] - 0.5)):
+        mega = mega.union(bx(mx + 27.0, mx + 99.0, my + y0, my + y1, zt, zt + 8.5))
+    mega = mega.union(bx(mx + 92.5, mx + 99.0, my + 5.0, my + 48.0, zt, zt + 8.5))
+    for hx_, hy_ in MEGA_HOLES:
+        mega = mega.cut(cylz(mx + hx_, my + hy_, BOARD_Z - 1, zt + 1, 3.2))
+    r["ref_arduino_mega2560"] = mega
     r["ref_dc_jack"] = cyly(DC_X, PWR_Z, CY1 - 17, CY1 + 2, 10.8).union(
         cyly(DC_X, PWR_Z, CY1 - T - 2.5, CY1 - T, 14.0))
     r["ref_rocker_switch"] = bx(SW_X - 6.3, SW_X + 6.3, CY1 - 19, CY1, PWR_Z - 9.4, PWR_Z + 9.4).union(
@@ -863,34 +986,62 @@ def ref_parts():
     # VL53L0X: STEP +Z (chip side) -> -Y (looking at the cat), STEP Y -> up
     r["ref_vl53l0x"] = (_step("vl53l0x_tof.step").rotate((0, 0, 0), (1, 0, 0), 90)
                         .translate((TOF_X, TOF_PCB_Y, TOF_Z)))
-    # RDM6300 reader: STEP already Z-up, long axis along Y
-    r["ref_rdm6300_board"] = _step("rdm6300.step").translate((RDM_C[0], RDM_C[1], RDM_Z0 + RDM_PCB[2]))
     yo = PT + OLED_STANDOFF
     r["ref_oled_ssd1306"] = bx(OLED_X - 13.65, OLED_X + 13.65, yo, yo + 1.6, OLED_Z - 13.9, OLED_Z + 13.9)
-    r["ref_rdm6300_antenna"] = bx(-RFID_ANT[0] / 2, RFID_ANT[0] / 2, PT, PT + RFID_ANT[2],
-                                  RFID_ZC - RFID_ANT[1] / 2, RFID_ZC + RFID_ANT[1] / 2)
+    zb = SH_Z - NFC_PAD - NFC_PCB[2]   # PN532 under the shelf: board on the pads, parts side up
+    cx, cy = NFC_C
+    r["ref_pn532_nfc"] = bx(cx - NFC_PCB[0] / 2, cx + NFC_PCB[0] / 2, cy - NFC_PCB[1] / 2, cy + NFC_PCB[1] / 2,
+                            zb, zb + NFC_PCB[2]).union(bx(cx + 2, cx + 12, cy - 5, cy + 5, zb + NFC_PCB[2], zb + 2.6))
     # --- steel bowl (100 base, 140 rim, 30 deep), tilted toward the cat
     o = cq.Solid.makeCone(BOWL_BASE_R, BOWL_TOP_R, BOWL_H, cq.Vector(0, 0, 0), cq.Vector(0, 0, 1))
     i = cq.Solid.makeCone(BOWL_BASE_R - 1.5, BOWL_TOP_R - 1.5, BOWL_H, cq.Vector(0, 0, 1.5), cq.Vector(0, 0, 1))
     r["ref_bowl"] = (cq.Workplane("XY").add(o).cut(cq.Workplane("XY").add(i))
                      .rotate((0, 0, 0), (1, 0, 0), BOWL_TILT).translate(BOWL_SEAT))
+    if HOPPER == "box":
+        r["ref_food_box"] = food_box()
+        hw = None
+        for x, y in BOX_SCREWS:      # M3 x 10 from inside the box, washer + nut under the roof
+            sc = cylz(x, y, ROOF_Z1 + BOX_WALL - 10, ROOF_Z1 + BOX_WALL + 2.2, 3.0).union(
+                cylz(x, y, ROOF_Z1 + BOX_WALL, ROOF_Z1 + BOX_WALL + 2.2, 5.5)).union(
+                cylz(x, y, ROOF_Z0 - 3.0, ROOF_Z0, 7.0))
+            hw = sc if hw is None else hw.union(sc)
+        r["ref_box_screws"] = hw
     return r
+
+def food_box():
+    """The bought 1 L PP box (tapered, lid on top) with the hole cut round the spigot."""
+    z0, z1 = ROOF_Z1, ROOF_Z1 + BOX_H
+    (bl, bw), (tl, tw) = BOX_BOT, BOX_TOP
+    yc_b, yc_t = BOX_Y0 + bl / 2, BOX_Y0 + bl / 2
+    lo = oct_pts(-bw / 2, bw / 2, yc_b - bl / 2, yc_b + bl / 2, 8, 8)
+    hi = oct_pts(-tw / 2, tw / 2, yc_t - tl / 2, yc_t + tl / 2, 10, 10)
+    w = BOX_WALL
+    lo_i = oct_pts(-bw / 2 + w, bw / 2 - w, yc_b - bl / 2 + w, yc_b + bl / 2 - w, 8, 8)
+    hi_i = oct_pts(-tw / 2 + w, tw / 2 - w, yc_t - tl / 2 + w, yc_t + tl / 2 - w, 10, 10)
+    b = loft(lo, z0, hi, z1).cut(loft(lo_i, z0 + w, hi_i, z1 - 3 + 0.01).union(prism(hi_i, z1 - 3, z1 - 2)))
+    b = b.union(prism(hi, z1 - 2, z1))                                 # lid
+    b = b.cut(prism(oct_inset(SLOT_SPEC_IN, -NECK_WALL), z0 - 1, z0 + w + 1))
+    for x, y in BOX_SCREWS:
+        b = b.cut(cylz(x, y, z0 - 1, z0 + w + 1, 3.3))
+    return b
 
 # ============================================================== build + export
 PRINT = {
     "cabinet_lower": cabinet_lower, "cabinet_upper": cabinet_upper,
     "front_panel_lower": front_panel_lower, "front_panel_upper": front_panel_upper,
     "roof": roof, "auger_tube": auger_tube, "auger_screw": auger_screw,
-    "hopper": hopper, "hopper_lid": hopper_lid,
     "motor_cover": motor_cover, "cable_duct": cable_duct,
     "electronics_lid": electronics_lid,
     "platform_base_far": platform_base_far, "platform_base_near": platform_base_near,
     "platform_top_far": platform_top_far, "platform_top_near": platform_top_near,
     "platform_spacer": platform_spacer, "bowl_shelf": bowl_shelf,
     "bowl_spacer": bowl_spacer, "bowl_plate": bowl_plate,
-    "rfid_antenna_clamp": rfid_antenna_clamp, "rfid_reader_tray": rfid_reader_tray,
-    "rfid_reader_clips": rfid_reader_clips, "expansion_plate": expansion_plate,
+    "nfc_holder": nfc_holder, "nfc_clips": nfc_clips,
+    "expansion_plate": expansion_plate,
 }
+
+if HOPPER == "printed":
+    PRINT.update({"hopper": hopper, "hopper_lid": hopper_lid})
 
 _SHELL, _FACE, _DARK, _BLUE, _SAGE = (0.92, 0.90, 0.86), (0.85, 0.45, 0.28), (0.30, 0.33, 0.38), (0.42, 0.55, 0.72), (0.47, 0.62, 0.50)
 COLORS = {   # warm white shell, terracotta face, slate-blue food path, sage scales
@@ -903,10 +1054,9 @@ COLORS = {   # warm white shell, terracotta face, slate-blue food path, sage sca
     "platform_spacer": (0.90, 0.75, 0.25),
     "platform_top_far": _SAGE, "platform_top_near": (0.52, 0.66, 0.55),
     "bowl_shelf": (0.60, 0.62, 0.66), "bowl_spacer": (0.90, 0.75, 0.25), "bowl_plate": _SAGE,
-    "rfid_antenna_clamp": (0.90, 0.75, 0.25), "rfid_reader_tray": (0.90, 0.75, 0.25),
-    "rfid_reader_clips": (0.90, 0.75, 0.25), "expansion_plate": (0.55, 0.70, 0.85),
+    "nfc_holder": (0.90, 0.75, 0.25), "nfc_clips": (0.90, 0.75, 0.25), "expansion_plate": (0.55, 0.70, 0.85),
 }
-REF_COLORS = {"ref_bowl": (0.78, 0.80, 0.82), "ref_loadcell_10kg": (0.75, 0.76, 0.78),
+REF_COLORS = {"ref_food_box": (0.80, 0.86, 0.92), "ref_controller_pcb": (0.15, 0.40, 0.22), "ref_bowl": (0.78, 0.80, 0.82), "ref_loadcell_10kg": (0.75, 0.76, 0.78),
               "ref_loadcell_1kg": (0.75, 0.76, 0.78), "ref_gx16_socket": (0.70, 0.70, 0.72)}
 REF_COLOR = (0.12, 0.13, 0.15)
 
@@ -940,7 +1090,7 @@ def clash_report(shapes, path):
         f.write(head + "\n".join(lines) + "\n")
     print(head + "\n".join(lines))
 
-MULTI_BODY = {"rfid_reader_clips"}      # two clips printed together
+MULTI_BODY = {"nfc_clips"}                     # two clips printed together
 
 def print_check(parts, path):
     lines = [f"Build-volume check: every printed body must fit {BED:.0f} x {BED:.0f} x {BED:.0f} mm",
