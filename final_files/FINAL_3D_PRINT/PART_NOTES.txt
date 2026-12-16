@@ -1,0 +1,76 @@
+SMART CAT FEEDER - PART NOTES (Bambu Lab P2S, PLA)
+==================================================
+
+What each part is and how it fits. The STLs in this folder are already turned for the bed;
+the sizes below are as modelled. Print each file once; nfc_clips holds both clips.
+Every part fits 200 x 200 x 200 mm. Sizes are in mm (X x Y x Z as modelled).
+Filament: about 2 kg of PLA in total (estimate - slice for the exact figure).
+
+Suggested settings: 0.2 mm layers, 3 walls, 15-20 % gyroid infill.
+Use 4 walls and 25 % infill for the auger, auger tube and platform parts.
+
+CABINET
+  cabinet_lower.stl          200 x 198 x 135   print upright
+  cabinet_upper.stl          200 x 198 x 135   print upright
+  front_panel_lower.stl      171 x 3 x 150     print face down
+  front_panel_upper.stl      171 x 4 x 115     print face down
+  roof.stl                   200 x 200 x 82    print upside down; opening + 4 screw holes for the food box (see FOOD BOX)
+  electronics_lid.stl        195 x 137 x 7
+
+FOOD PATH
+  auger_tube.stl             64 x 98 x 99      stand it on its flange, supports under the spout and riser
+  auger_screw.stl            39 x 92 x 39
+  motor_cover.stl            100 x 52 x 70
+  cable_duct.stl             42 x 12 x 147
+
+PLATFORM (cat scale, 10 kg cell)
+  platform_base_far.stl      200 x 153 x 32
+  platform_base_near.stl     200 x 195 x 32
+  platform_top_far.stl       200 x 195 x 23    print upside down (ribs up)
+  platform_top_near.stl      200 x 145 x 23    print upside down (ribs up)
+  platform_spacer.stl        31 x 20 x 11
+    The 4 corner posts of the base are stops: each takes an M3 x 12 socket cap screw (adjustable gap,
+    see final_files/sheet cuts/FLAT_PARTS_assembly.txt). Print the posts solid (4 walls) so the screw bites.
+
+BOWL (bowl scale, 1 kg cell)
+  bowl_shelf.stl             192 x 159 x 12    flat side down, ribs up
+  bowl_spacer.stl            31 x 20 x 6
+  bowl_plate.stl             150 x 150 x 39
+
+ELECTRONICS MOUNTS
+  nfc_holder.stl             57 x 46 x 5       PN532 holder, under the bowl shelf
+  nfc_clips.stl              2 clips           M3 x 12
+
+OPTIONAL
+  expansion_plate.stl        54 x 80 x 3       10 mm M3 grid for extra parts on the side rails
+
+IF YOU LASER-CUT THE FLAT PARTS (final_files/sheet cuts), DON'T PRINT THESE 6:
+  front_panel_lower, front_panel_upper, electronics_lid, bowl_shelf, platform_top_far, platform_top_near
+FOOD BOX (instead of a hopper)
+  A bought 1 L PP food box (floor 147 x 95, rim 175 x 120, 70 mm tall with its lid) stands on the roof, lid up.
+  Food drops through a hole in its floor straight into the auger-tube riser. No hopper is printed.
+  - Hole in the box floor: the riser's outline (33 x 45 mm, 8-sided), 25 mm from one short end, centred across
+    the width, over the roof's opening. That short end faces the BACK of the feeder; the box
+    then overhangs the back edge of the roof by about 15 mm (it clears the motor cover).
+  - Fix: 4x M3 x 10 pan head + washer from inside the box, washer + nut under the roof. Drill the 4 holes in
+    the box through the roof's holes. Do it before the roof goes on the cabinet.
+  - Don't rely on glue: the box is PP (recycling mark 5), and CA, epoxy and hot glue barely stick to it.
+    A bead of food-safe silicone round the hole inside the box keeps crumbs out of the gap.
+  - About 1 L, so roughly 450 g of kibble. The flat floor keeps some food in the front corners: shake it
+    toward the hole now and then.
+  The old printed hopper (hopper.stl, hopper_lid.stl) and the sheet hoppers with hopper_adapter.stl do NOT fit
+  this roof. To go back, set HOPPER = "printed" in cat_feeder.py and rebuild.
+
+The Arduino Mega needs no printed part: its standoffs are built into cabinet_lower.
+
+CONTROLLER PCB (final_files/v9_PCB_single_layer, 145 x 60 mm) - no printed part either: cabinet_lower has 4 standoffs for it
+behind the Mega, same height as the Mega's. The ESP32 and the A4988 plug into the PCB (the old ESP32 tray
+and clips are gone).
+  - Screws: 4 x M3 x 8 (self-tapping into the printed standoffs, like the Mega). Do not overtighten.
+  - Orientation: screw terminals toward the BACK wall (12 V jack), signal headers toward the Mega,
+    ESP32 USB end at the LEFT wall - the left wall has a micro-USB slot for programming.
+  - Fit the PCB before the Mega: the Mega's back edge sits 2 mm in front of the PCB's header row.
+  - The 3 MP1584EN modules go on foam tape on the floor, right of the Mega (marked area, no standoffs).
+    The two HX711 boards are on standoffs on the right, beside the GX16 socket and the 12 V jack.
+  - Tallest part (A4988 heatsink) clears the electronics lid by about 5 mm.
+If the model changes (python cat_feeder.py), the new STLs are in output/stl/ (not oriented for the bed).

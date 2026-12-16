@@ -290,7 +290,7 @@ for n, s_ in laser.items():
 if not args.no_check:
     keep = ["cabinet_lower", "cabinet_upper", "roof", "auger_tube", "motor_cover", "cable_duct",
             "platform_base_far", "platform_base_near", "platform_spacer", "bowl_spacer", "bowl_plate",
-            "nfc_holder", "nfc_clips", "esp32_tray", "esp32_clips", "expansion_plate"]
+            "nfc_holder", "nfc_clips", "expansion_plate"]
     others = {k: cf.PRINT[k]() for k in keep}
     others.update(cf.ref_parts())
     names = list(laser)

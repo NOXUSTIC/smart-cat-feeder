@@ -269,7 +269,7 @@ tray = R(-TRAY_HX, TRAY_Y0, TRAY_HX, YB0)
 MEGA_O = (-83.0, 136.0)                  # 13 mm behind the PCB: wiring gap for its screw terminals
 for hx_, hy_ in cf.MEGA_HOLES:
     tray = tray.difference(C(MEGA_O[0] + hx_, MEGA_O[1] + hy_, 3.2))     # Mega on 10 mm standoffs
-PERF = (-72.5, 63.0, 72.5, 123.0)                                        # 145 x 60 perfboard: ESP32 + A4988 in headers
+PERF = (-72.5, 63.0, 72.5, 123.0)                                        # 145 x 60 controller PCB (output/pcb_v9)
 for x in (PERF[0] + 5, PERF[2] - 5):
     for y in (PERF[1] + 5, PERF[3] - 5):
         tray = tray.difference(C(x, y, 3.2))
@@ -480,13 +480,11 @@ def refs():
         r["ref_standoffs"] = so if r["ref_standoffs"] is None else r["ref_standoffs"].union(so)
     x0, y0, x1, y1 = PERF
     pz = tz + 10
-    perf = cf.bx(x0, x1, y0, y1, pz, pz + 1.6)
-    perf = perf.union(cf.bx(-60, -60 + cf.ESP_PCB[1], 75, 75 + cf.ESP_PCB[0], pz + 1.6 + 8.5, pz + 1.6 + 8.5 + 4.8))  # ESP32
-    perf = perf.union(cf.bx(30, 50.3, 80, 95.2, pz + 1.6, pz + 1.6 + 10))   # A4988 in its socket
+    perf = cf.controller_pcb(x0, y1, pz)   # the real KiCad PCB: power terminals toward the Mega, signals to the front
     for x in (x0 + 5, x1 - 5):
         for y in (y0 + 5, y1 - 5):
             r["ref_standoffs"] = r["ref_standoffs"].union(cf.cylz(x, y, tz, tz + 10, 5.5))
-    r["ref_perfboard_esp32_a4988"] = perf
+    r["ref_controller_pcb"] = perf
     for i, (x0, y0, x1, y1) in enumerate(MPS):
         r[f"ref_mp1584_{i + 1}"] = cf.bx(x0, x1, y0, y1, tz, tz + 5)
     r["ref_hx711_platform"] = cf.bx(HXB[0][0], HXB[0][2], HXB[0][1], HXB[0][3], tz, tz + 4)

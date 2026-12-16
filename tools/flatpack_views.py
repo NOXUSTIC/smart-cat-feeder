@@ -85,7 +85,7 @@ GROUPS = [  # step, title, exploded offset, members
      has("NF") + has("NC") + ["ref_pn532_nfc"] + has("S1") + has("S2") + has("B") + ["ref_loadcell_1kg"] +
      has("BS") + has("BP1") + has("BP2") + has("BR") + ["ref_bowl"]),
     (8, "Drawer: tray, runners, door + all electronics", (0, 330, -20),
-     has("TR") + has("RN") + has("DR") + ["ref_arduino_mega2560", "ref_standoffs", "ref_perfboard_esp32_a4988",
+     has("TR") + has("RN") + has("DR") + ["ref_arduino_mega2560", "ref_standoffs", "ref_controller_pcb",
                                           "ref_mp1584_1", "ref_mp1584_2", "ref_mp1584_3", "ref_hx711_platform", "ref_hx711_bowl", "ref_dc_jack",
                                           "ref_rocker_switch", "ref_gx16_socket"]),
     (9, "Roof lid (locator strips under, hopper socket on top)", (0, 0, 130), has("RF") + has("RL") + has("RLB") + has("SK")),

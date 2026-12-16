@@ -82,12 +82,13 @@ def block():
     b.append(f'<text x="24" y="36" font-size="20" font-weight="600" fill="{INK}">Smart Cat Feeder: system block diagram</text>')
     # power row
     b.append(box(24, 60, 190, 84, ["12 V 2 A adapter", "+ rocker switch"], PWR_BG, PWR))
-    b.append(box(300, 100, 190, 52, ["LM2596 buck", "12 V to 5.0 V"], PWR_BG, PWR))
+    b.append(box(300, 100, 190, 52, ["3 x MP1584EN", "fixed 12 V to 5 V"], PWR_BG, PWR))
     b.append(arrow("M214 76H552", PWR, mk="p"))
-    b.append(f'<text x="560" y="81" font-size="13" fill="{PWR}">12 V direct: Mega VIN, A4988 motor supply</text>')
+    b.append(f'<text x="560" y="81" font-size="13" fill="{PWR}">12 V direct: A4988 motor supply (VMOT)</text>')
     b.append(arrow("M214 126H298", PWR, mk="p"))
     b.append(arrow("M490 126H552", PWR, mk="p"))
-    b.append(f'<text x="560" y="131" font-size="13" fill="{PWR}">5 V bus: ESP32, HX711 x2, PN532, OLED, VL53L0X, A4988 logic</text>')
+    b.append(f'<text x="560" y="114" font-size="13" fill="{PWR}">#1: ESP32 VIN  ·  #2: Mega 5V pin (not VIN)</text>')
+    b.append(f'<text x="560" y="134" font-size="13" fill="{PWR}">#3: HX711 x2, PN532, OLED, VL53L0X, A4988 logic</text>')
     # inputs
     ins = [(200, ["VL53L0X distance sensor", "wakes the feeder"], "I2C"),
            (300, ["PN532 NFC reader", "reads the collar tag"], "UART2, 115200"),
@@ -221,5 +222,53 @@ def workflow():
              f'Blue: commands to the Mega (from the web page or the clock).</text>')
     render("report_workflow", W, H, "".join(b))
 
+# ------------------------------------------------------------------ 4. wiring diagram (power + Mega signals)
+def wiring():
+    W, H = 1340, 1380
+    b = [f'<text x="40" y="44" font-size="22" font-weight="600" fill="{INK}">One 12 V supply, three 5 V supplies; '
+         f'the Mega wires to every module, the ESP32 on one serial link</text>']
+    b.append(f'<text x="40" y="84" font-size="14" fill="{QUIET}">Power: every wire lands on a screw terminal of the controller PCB</text>')
+    b.append(box(40, 200, 260, 80, ["12 V 2 A adapter", "5.5 x 2.1 mm DC jack"], PWR_BG, PWR))
+    b.append(box(340, 205, 180, 70, ["Rocker switch"], PWR_BG, PWR))
+    b.append(box(560, 195, 170, 90, ["PCB J1", "12 V IN"], PWR_BG, PWR))
+    b.append(arrow("M300 240H338", PWR, mk="p")); b.append(arrow("M520 240H558", PWR, mk="p"))
+    rows = [(110, ["A4988 VMOT", "+ 100 µF on the PCB"], None),
+            (200, ["MP1584EN #1", "12 V to 5 V (J2)"], ["ESP32 VIN (J9)", "only the ESP32"]),
+            (290, ["MP1584EN #2", "12 V to 5 V (J4)"], ["Mega 5V pin", "direct wire, NOT VIN"]),
+            (380, ["MP1584EN #3", "12 V to 5 V (J11)"], ["Devices 5 V (J3)", "2 x HX711, PN532, OLED,", "VL53L0X, A4988 VDD"])]
+    b.append(f'<path d="M730 240H770M770 {rows[0][0] + 32}V{rows[-1][0] + 32}" fill="none" stroke="{PWR}" stroke-width="1.5"/>')
+    for y, mid, out in rows:
+        b.append(arrow(f"M770 {y + 32}H808", PWR, mk="p"))
+        b.append(box(810, y, 230, 64, mid, PWR_BG, PWR))
+        if out:
+            h = 64 if len(out) < 3 else 86
+            b.append(arrow(f"M1040 {y + 32}H1068", PWR, mk="p"))
+            b.append(box(1070, y + 32 - h / 2 if len(out) < 3 else y, 240, h, out))
+    b.append(f'<text x="40" y="510" font-size="14" fill="{QUIET}">All grounds join on the PCB. Measure each MP1584EN '
+             f'output (4.9-5.1 V) before connecting a board.</text>')
+    b.append(f'<line x1="40" y1="534" x2="{W - 30}" y2="534" stroke="#d0d7de"/>')
+    b.append(f'<text x="40" y="570" font-size="14" fill="{QUIET}">Signals: Mega pin numbers above each line; '
+             f'PCB header in brackets</text>')
+    b.append(f'<rect x="40" y="600" width="390" height="740" rx="10" fill="{ACC_BG}" stroke="{ACC}" stroke-width="2.2"/>')
+    for i, (t, sz, w) in enumerate((("Arduino Mega 2560", 22, "600"), ("Runs the feeder on its own", 16, "400"),
+                                    ("5 V from MP1584EN #2 on the 5V pin", 16, "400"), ("GND common", 16, "400"),
+                                    ("USB port at the left wall", 16, "400"))):
+        b.append(f'<text x="68" y="{640 + i * 30 + (0 if i == 0 else 8)}" font-size="{sz}" font-weight="{w}" fill="{INK}">{esc(t)}</text>')
+    sig = [("22 DT · 23 SCK  (J10)", ["HX711 #1", "-> 10 kg load cell (platform)"], False),
+           ("24 DT · 25 SCK  (J13)", ["HX711 #2", "-> 1 kg load cell (bowl)"], False),
+           ("26 STEP · 27 DIR · 28 EN  (J14)", ["A4988 driver (on the PCB)", "-> NEMA 17 auger motor (J12)"], False),
+           ("16 TX2 -> RXD · 17 RX2 <- TXD  (J7)", ["PN532 NFC reader", "serial mode, both switches OFF"], True),
+           ("20 SDA · 21 SCL  (J8) · 29 XSHUT", ["OLED + VL53L0X", "I2C addresses 0x3C and 0x29"], False),
+           ("18 TX1 -> divider -> GPIO16 · 19 RX1 <- GPIO17", ["ESP32 DevKit V1 (on the PCB)", "Wi-Fi web page, log, clock"], True)]
+    for i, (lab, out, both) in enumerate(sig):
+        y = 660 + i * 128
+        b.append(f'<path d="M432 {y}H{W - 452}" fill="none" stroke="{EDGE}" stroke-width="1.5" marker-end="url(#a)"'
+                 + (' marker-start="url(#a)"' if both else '') + '/>')
+        b.append(f'<text x="{(432 + W - 452) / 2}" y="{y - 12}" text-anchor="middle" font-size="15" fill="{QUIET}">{esc(lab)}</text>')
+        b.append(box(W - 450, y - 46, 420, 92, out, size=18))
+    b.append(f'<text x="{(432 + W - 452) / 2}" y="{660 + 5 * 128 + 30}" text-anchor="middle" font-size="15" fill="{QUIET}">'
+             f'divider on the PCB: 2.2 kΩ in, 2 x 2.2 kΩ to GND</text>')
+    render("wiring_diagram", W, H, "".join(b))
 
-block(); flow(); workflow()
+
+block(); flow(); workflow(); wiring()

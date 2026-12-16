@@ -2,12 +2,12 @@ SMART CAT FEEDER v9 - FLAT-PACK BUILD (3 mm PVC sheet, CNC ROUTER)
 ===================================================================
 
 Everything is now a flat 3 mm sheet part EXCEPT two printed parts:
-  auger_tube.stl and auger_screw.stl  (print_files/ - unchanged from v8)
+  auger_tube.stl and auger_screw.stl  (final_files/FINAL_3D_PRINT/already_printed/ - unchanged from v8)
 
 All other v8 printed parts are NOT needed any more:
   cabinet_lower, cabinet_upper, roof, front_panel_lower/upper, motor_cover, cable_duct, electronics_lid,
   platform_base_far/near, platform_top_far/near, platform_spacer, bowl_shelf, bowl_spacer, bowl_plate,
-  nfc_holder, nfc_clips, esp32_tray, esp32_clips, expansion_plate, hopper_adapter.
+  nfc_holder, nfc_clips, expansion_plate, hopper_adapter.
 
 !! CUT THE PVC ON A CNC ROUTER, NOT A LASER !!
 Laser-cutting PVC releases chlorine and hydrochloric-acid gas: harmful to breathe, and it destroys the laser.
@@ -50,7 +50,7 @@ GLUE
   Dry-fit every joint first. Glue in a ventilated room. Let the box cure 24 h before loading it.
 
 EXTRA HARDWARE for v9 (on top of the v8 list)
-  Brass M3 hex standoffs, female-female, 10 mm ........ 10   (Arduino Mega 6, perfboard 4)
+  Brass M3 hex standoffs, female-female, 10 mm ........ 10   (Arduino Mega 6, controller PCB 4)
   Brass M3 hex standoffs, female-female, 25 mm ........  4   (platform overload posts)
   M3 x 6 screws ....................................... 20   (standoffs on the tray: 10 below, 10 on top)
   M3 x 8 screws .......................................  4   (posts, from under the platform base)
@@ -60,7 +60,7 @@ EXTRA HARDWARE for v9 (on top of the v8 list)
   M3 nuts .............................................  8   (4 of them GLUED in place, see steps)
   Self-tapping screws 3 x 16 mm (pan head) ............  4   (bowl shelf into the ledges)
   Mini zip ties 2.5 mm ................................  4   (HX711 2 + spare)
-  Female header strips 2.54 mm, 40 pin ................  2   (ESP32 2 x 15, A4988 2 x 8 on the perfboard)
+  Female header strips 2.54 mm, 40 pin ................  2   (ESP32 2 x 15, A4988 2 x 8 on the controller PCB)
   Double-sided foam tape ..............................  a little (under the 3 MP1584EN and 2 HX711 boards)
   PVC cement or CA / epoxy ............................  1
   No longer needed: wood screws 3 x 6 (still needed for the aluminium angles), M2 x 8 for the OLED (still needed).
@@ -89,8 +89,8 @@ BUILD STEPS (picture: docs/images/v9_flatpack_exploded.png, same numbers)
     Set the shelf on the ledges, 4 self-tapping 3 x 16 into the ledges. On the cell's free end:
     BS1 + BS2, BP1 + BP2 (glued, BP2 on top), BR ring glued on its outline; 2 x M4 x 16 (heads in BP2).
  8. Drawer: glue the runners RN1/RN2 under the tray on their outlines, push tray + runners into the door
-    DR and glue square. Mount: Mega on 10 mm standoffs; perfboard (drill its 4 corners 3.2 mm, ESP32 and
-    A4988 in female headers, 5 V bus, divider) on 10 mm standoffs; the 3 MP1584EN 5 V modules on foam tape on
+    DR and glue square. Mount: Mega on 10 mm standoffs; the controller PCB (final_files/v9_PCB_single_layer: ESP32 and
+    A4988 in female headers) on 10 mm standoffs; the 3 MP1584EN 5 V modules on foam tape on
     their 3 marked spots, the HX711s on foam tape + a zip tie each; 12 V jack, rocker switch and GX16 socket in the door. Wire it, slide it in, 2 x M3 x 12.
     Leave ~30 cm slack on the motor, 1 kg cell, NFC, OLED and VL53L0X leads so the drawer can come out.
  9. Roof: glue RL1, RL2, RLB under RF on their outlines; glue SK1 + SK2 + SK3 on top round the hole.
