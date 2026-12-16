@@ -24,7 +24,7 @@ Settings: PLA, 0.2 mm layers, 3 walls, 15-20 % gyroid infill.
 If a part looks unstable on the bed (cable_duct is tall and thin), use Bambu Studio's Auto-orient.
 
 JOINTS
-  Cabinet halves: 8x M3 x 16 from inside the upper half (see output/cabinet_joint.png).
+  Cabinet halves: 8x M3 x 16 from inside the upper half (see docs/images/cabinet_joint.png).
   Front panel halves: each half screws to the cabinet on its own (M3 x 10); no joint between them.
   Platform top halves and base halves: flanges under the seam, 4x M3 x 10 + nut each.
   Food box: 4x M3 x 10 + washers + nuts through the box floor and the roof (box is PP: don't glue).

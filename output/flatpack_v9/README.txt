@@ -89,7 +89,7 @@ BUILD STEPS (picture: docs/images/v9_flatpack_exploded.png, same numbers)
     Set the shelf on the ledges, 4 self-tapping 3 x 16 into the ledges. On the cell's free end:
     BS1 + BS2, BP1 + BP2 (glued, BP2 on top), BR ring glued on its outline; 2 x M4 x 16 (heads in BP2).
  8. Drawer: glue the runners RN1/RN2 under the tray on their outlines, push tray + runners into the door
-    DR and glue square. Mount: Mega on 10 mm standoffs; the controller PCB (final_files/v9_PCB_single_layer: ESP32 and
+    DR and glue square. Mount: Mega on 10 mm standoffs; the controller PCB (output/pcb_v9: ESP32 and
     A4988 in female headers) on 10 mm standoffs; the 3 MP1584EN 5 V modules on foam tape on
     their 3 marked spots, the HX711s on foam tape + a zip tie each; 12 V jack, rocker switch and GX16 socket in the door. Wire it, slide it in, 2 x M3 x 12.
     Leave ~30 cm slack on the motor, 1 kg cell, NFC, OLED and VL53L0X leads so the drawer can come out.

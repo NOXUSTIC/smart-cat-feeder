@@ -30,7 +30,7 @@ PLATFORM (cat scale, 10 kg cell)
   platform_top_near.stl      200 x 145 x 23    print upside down (ribs up)
   platform_spacer.stl        31 x 20 x 11
     The 4 corner posts of the base are stops: each takes an M3 x 12 socket cap screw (adjustable gap,
-    see final_files/sheet cuts/FLAT_PARTS_assembly.txt). Print the posts solid (4 walls) so the screw bites.
+    see output/laser_panels/README.txt). Print the posts solid (4 walls) so the screw bites.
 
 BOWL (bowl scale, 1 kg cell)
   bowl_shelf.stl             192 x 159 x 12    flat side down, ribs up
@@ -44,7 +44,7 @@ ELECTRONICS MOUNTS
 OPTIONAL
   expansion_plate.stl        54 x 80 x 3       10 mm M3 grid for extra parts on the side rails
 
-IF YOU LASER-CUT THE FLAT PARTS (final_files/sheet cuts), DON'T PRINT THESE 6:
+IF YOU LASER-CUT THE FLAT PARTS (output/laser_panels), DON'T PRINT THESE 6:
   front_panel_lower, front_panel_upper, electronics_lid, bowl_shelf, platform_top_far, platform_top_near
 FOOD BOX (instead of a hopper)
   A bought 1 L PP food box (floor 147 x 95, rim 175 x 120, 70 mm tall with its lid) stands on the roof, lid up.
@@ -63,7 +63,7 @@ FOOD BOX (instead of a hopper)
 
 The Arduino Mega needs no printed part: its standoffs are built into cabinet_lower.
 
-CONTROLLER PCB (final_files/v9_PCB_single_layer, 145 x 60 mm) - no printed part either: cabinet_lower has 4 standoffs for it
+CONTROLLER PCB (output/pcb_v9, 145 x 60 mm) - no printed part either: cabinet_lower has 4 standoffs for it
 behind the Mega, same height as the Mega's. The ESP32 and the A4988 plug into the PCB (the old ESP32 tray
 and clips are gone).
   - Screws: 4 x M3 x 8 (self-tapping into the printed standoffs, like the Mega). Do not overtighten.
