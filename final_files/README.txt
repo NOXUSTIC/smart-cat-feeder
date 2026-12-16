@@ -22,8 +22,6 @@ EVERYTHING ELSE (one copy each, elsewhere in the repo)
   Reports              ../docs/  (CSE360 report, build documentation, component lists)
   Controller PCB       ../output/pcb_v9/  (KiCad project, gerbers, toner_transfer_B_Cu_1to1.pdf, schematic.pdf)
   Firmware             ../firmware/
-  Laser-cut flat parts ../output/laser_panels/  OPTIONAL: front panel, electronics lid, bowl shelf, platform top
-                       in 3 mm MDF instead of printed. Do NOT laser-cut PVC (it gives off chlorine gas).
   PVC flat-pack design ../output/flatpack_v9/  a separate alternative design, not needed for the printed build
 
 Food storage: a 1 L PP food box screwed onto the roof (4x M3 x 10 + washers + nuts). There is no hopper.
