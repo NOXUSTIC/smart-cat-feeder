@@ -30,7 +30,7 @@ PLATFORM (cat scale, 10 kg cell)
   platform_top_near.stl      200 x 145 x 23    print upside down (ribs up)
   platform_spacer.stl        31 x 20 x 11
     The 4 corner posts of the base are stops: each takes an M3 x 12 socket cap screw (adjustable gap,
-    see output/laser_panels/README.txt). Print the posts solid (4 walls) so the screw bites.
+    set in docs/Cat_Feeder_Build_Documentation.docx, section 6). Print the posts solid (4 walls) so the screw bites.
 
 BOWL (bowl scale, 1 kg cell)
   bowl_shelf.stl             192 x 159 x 12    flat side down, ribs up
@@ -44,8 +44,6 @@ ELECTRONICS MOUNTS
 OPTIONAL
   expansion_plate.stl        54 x 80 x 3       10 mm M3 grid for extra parts on the side rails
 
-IF YOU LASER-CUT THE FLAT PARTS (output/laser_panels), DON'T PRINT THESE 6:
-  front_panel_lower, front_panel_upper, electronics_lid, bowl_shelf, platform_top_far, platform_top_near
 FOOD BOX (instead of a hopper)
   A bought 1 L PP food box (floor 147 x 95, rim 175 x 120, 70 mm tall with its lid) stands on the roof, lid up.
   Food drops through a hole in its floor straight into the auger-tube riser. No hopper is printed.
