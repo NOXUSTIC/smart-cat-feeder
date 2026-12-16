@@ -41,7 +41,7 @@ Mega TX1 → **2.2 kΩ** → ESP32 GPIO16 → **2.2 kΩ + 2.2 kΩ in series** �
 | # | Part | RoboticsBD listing | Qty | Each | Total |
 |---|---|---|---|---|---|
 | 18 | M3 × 16 screws (cabinet joint, platform flanges) | [M3x16 Flat head, pack of 5](https://store.roboticsbd.com/tools-accessories/1790-m3x16-flat-head-screw-pack-of-5-robotics-bangladesh.html) | 4 packs | 18 | 72 |
-| 18b | M3 × 12 screws (NFC holder under the shelf) | [M3x12 Round head, pack of 5](https://store.roboticsbd.com/tools-accessories/1997-m3x12-round-head-screw-pack-of-5-robotics-bangladesh.html) | 1 pack | 11 | 11 |
+| 18b | M3 × 12 screws (spares; the NFC holder now takes 2 × M3 × 16 from row 18) | [M3x12 Round head, pack of 5](https://store.roboticsbd.com/tools-accessories/1997-m3x12-round-head-screw-pack-of-5-robotics-bangladesh.html) | 1 pack | 11 | 11 |
 | 19 | M3 × 8 screws (controller PCB, HX711 boards, clamps) | [M3x8 Round head, pack of 5](https://store.roboticsbd.com/tools-accessories/2011-m3x8-round-head-screw-pack-of-5-robotics-bangladesh.html) | 6 packs | 10 | 60 |
 | 20 | M3 nuts ⚠ check the pack size | [M3 Hex Nylon Self Locking Nut](https://store.roboticsbd.com/tools-accessories/2698-m3-hex-nylon-self-locking-nut-robotics-bangladesh.html). The plain steel [M3 Nut pack of 5](https://store.roboticsbd.com/tools-accessories/1800-m3-nut-flat-head-screw-pack-of-5-robotics-bangladesh.html) was out of stock. | 10 | 12 | 120 |
 | 21 | Dupont jumper wires (M-F and F-F) | [Jumper Wire 40 Pcs Set 20cm](https://store.roboticsbd.com/robotics-parts/31-jumper-wire-40-pcs-set-20cm-robotics-bangladesh.html) | 2 sets | 99 | 198 |

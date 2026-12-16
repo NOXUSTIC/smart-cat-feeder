@@ -77,7 +77,8 @@ It can't read 125 kHz tags or implanted pet microchips.
 - Use the 4-pin header: GND, VCC (5 V), TXD → Mega 17, RXD → Mega 16, through PCB **J7** (labelled 5V G TX RX). Solder the wires or a right-angle header on the
   **underside**. The board's parts side faces up, toward the cat.
 - Mounting: the board lies flat under the front of the bowl shelf, in `nfc_holder`. Two `nfc_clips` hold opposite corners.
-  Two **M3 × 12** screws go up through each clip and the holder into the bosses on top of the shelf.
+  Two **M3 × 16** screws go up through each clip and the holder into the bosses on top of the shelf.
+  The holder leaves 5 mm above the board for the mode switch (4.5 mm tall), so set the switches before fitting it.
   Fit it before the shelf goes into the cabinet. The wires leave through the notch at the back of the holder and run to the bay.
 - The boot message and `STATUS` show `"nfc":"ok"` when the Mega can talk to the reader. If it says `missing`, check the switches and swap TXD/RXD.
 
