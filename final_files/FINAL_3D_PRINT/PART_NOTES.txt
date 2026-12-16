@@ -38,8 +38,8 @@ BOWL (bowl scale, 1 kg cell)
   bowl_plate.stl             150 x 150 x 39
 
 ELECTRONICS MOUNTS
-  nfc_holder.stl             57 x 46 x 5       PN532 holder, under the bowl shelf
-  nfc_clips.stl              2 clips           M3 x 12
+  nfc_holder.stl             57 x 46 x 7       PN532 holder, under the bowl shelf (5 mm pads clear the mode switch)
+  nfc_clips.stl              2 clips           M3 x 16
 
 OPTIONAL
   expansion_plate.stl        54 x 80 x 3       10 mm M3 grid for extra parts on the side rails

@@ -15,7 +15,7 @@ v8 print rules (checked at the end of every build):
     (two halves each, bolted flanges).  The hopper neck moved into a riser on the auger
     tube.  The motor-wire duct is its own part.
   * NFC: a PN532 module (13.56 MHz, built-in antenna) lies flat under the front of the bowl shelf,
-    antenna up, right below the cat's neck. Printed holder ring + 2 corner clips, 2x M3 x 12 into
+    antenna up, right below the cat's neck. Printed holder ring + 2 corner clips, 2x M3 x 16 into
     bosses on top of the shelf.
   * Space for new parts: vertical M3 rails (10 mm pitch) on both inner side walls behind
     the bowl, plus an expansion plate with a 10 mm M3 grid.  A knock-out for a second
@@ -42,6 +42,8 @@ Real vendor models used (./components) - all fixed geometry below is taken from 
                         -35.66/-20.66 (free) and +20.34/+35.34 (cable end, fixed).
   gx16_5pin_socket.step GX16-5 panel socket (Rexant 36-3242): M16 thread, D16.2 panel hole.
                         Carries the platform load-cell cable into the cabinet.
+  PN532_NFC_Assembly.STEP  PN532 NFC module V3: 42.7 x 40.4 x 2.1 board, mode switch 4.5 mm tall on the
+                        parts side, pin headers on the other side.
 
 Style: one bevel language everywhere - 45 deg chamfered plan, accent chamfers at every
 joint so each part reads as a separate band, bevelled cat opening and display windows.
@@ -152,10 +154,10 @@ TOF_X, TOF_Z = 0.0, 250.0                        # centred above the window
 OLED_X, OLED_Z = 45.0, 250.0
 OLED_STANDOFF = 1.7                              # display glass sits between the panel and the PCB
 NFC_C = (0.0, 30.5)                              # PN532 centre (x, y), under the front of the bowl shelf
-NFC_PCB = (43.0, 40.6, 1.6)                      # PN532 NFC module V3, 42.7 (x) x 40.4 (y): the board is the antenna
-NFC_PAD = 3.4                                    # corner pads: room for the parts on the upper side (toward the cat)
+NFC_PCB = (43.0, 40.6, 2.1)                      # PN532 NFC module V3 (PN532_NFC_Assembly.STEP): 42.7 x 40.4 x 2.1
+NFC_PAD = 5.0                                    # corner pads: room for the parts side (mode switch 4.5 tall) under the shelf
 NFC_FRAME_W, NFC_GAP = 1.2, 0.4                  # holder ring wall / clearance
-NFC_CLIPS = ((1, 1), (-1, -1))                   # corner clips (x side, y side): M3 x 12 up into the shelf bosses
+NFC_CLIPS = ((1, 1), (-1, -1))                   # corner clips (x side, y side): M3 x 16 up into the shelf bosses
 
 # NEMA 17 (from nema17_stepper.step)
 NEMA_FACE, NEMA_BODY = 42.3, 44.0
@@ -818,7 +820,7 @@ def bowl_shelf():
     for s in (-1, 1):
         for y in (40, 150):
             s_ = s_.cut(cylz(s * (HW - T - 4), y, SH_Z - 1, z1 + 1, M3_HOLE))
-    # NFC holder screws: M3 x 12 up through clip + ring into these bosses (blind, 1 mm cap)
+    # NFC holder screws: M3 x 16 up through clip + ring into these bosses (blind, 1 mm cap)
     for x, y, _, _ in _nfc_pts():
         s_ = s_.union(cylz(x, y, z1 - 0.01, z1 + SHELF_RIB_H, 7.0))
         s_ = s_.cut(cylz(x, y, SH_Z - 1, z1 + SHELF_RIB_H - 1.0, M3_PILOT))
@@ -990,8 +992,8 @@ def ref_parts():
     r["ref_oled_ssd1306"] = bx(OLED_X - 13.65, OLED_X + 13.65, yo, yo + 1.6, OLED_Z - 13.9, OLED_Z + 13.9)
     zb = SH_Z - NFC_PAD - NFC_PCB[2]   # PN532 under the shelf: board on the pads, parts side up
     cx, cy = NFC_C
-    r["ref_pn532_nfc"] = bx(cx - NFC_PCB[0] / 2, cx + NFC_PCB[0] / 2, cy - NFC_PCB[1] / 2, cy + NFC_PCB[1] / 2,
-                            zb, zb + NFC_PCB[2]).union(bx(cx + 2, cx + 12, cy - 5, cy + 5, zb + NFC_PCB[2], zb + 2.6))
+    # STEP: board in XZ, parts side +Y -> rotate so parts face up; headers end up on the back edge (wire notch)
+    r["ref_pn532_nfc"] = _step("PN532_NFC_Assembly.STEP").rotate((0, 0, 0), (1, 0, 0), 90).translate((cx, cy, zb))
     # --- steel bowl (100 base, 140 rim, 30 deep), tilted toward the cat
     o = cq.Solid.makeCone(BOWL_BASE_R, BOWL_TOP_R, BOWL_H, cq.Vector(0, 0, 0), cq.Vector(0, 0, 1))
     i = cq.Solid.makeCone(BOWL_BASE_R - 1.5, BOWL_TOP_R - 1.5, BOWL_H, cq.Vector(0, 0, 1.5), cq.Vector(0, 0, 1))
