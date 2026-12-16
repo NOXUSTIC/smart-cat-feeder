@@ -1,2 +1,0 @@
-v9 flat-pack: 57 sheet parts + 22 bought / printed parts, 1 clash(es) > 0.5 mm3
-  CLASH ref_nema17_stepper           x auger_screw                       18.6 mm3
