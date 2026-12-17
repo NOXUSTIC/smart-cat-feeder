@@ -63,7 +63,7 @@ them as modelled); if you rebuild the model, re-orient the changed parts into it
 | | |
 |---|---|
 | ![Food box on the roof](docs/images/food_box_on_roof.png) Food box screwed to the roof | ![Cabinet joint](docs/images/cabinet_joint.png) Upper and lower cabinet: 8 x M3 x 16 |
-| ![Electronics bay wiring](docs/images/electronics_bay_wiring.png) Electronics bay and every wire | ![Lid fixing](docs/images/electronics_lid_fixing.png) Electronics lid on its ledges, 4 x M3 |
+| ![Electronics bay wiring](docs/images/electronics_bay_wiring.png) Electronics bay and every wire | ![Lid fixing](docs/images/electronics_lid_fixing.png) Electronics lid: two halves on the ledges, 2 x M3 x 8 |
 | ![Above the lid](docs/images/above_electronics_lid.png) Bowl scale above the lid | ![Split parts](docs/images/split_parts_joints.png) How the split parts join |
 
 More in [`docs/images/`](docs/images/): wiring diagram, platform assembly steps, overload stops, block diagram.
