@@ -4,16 +4,20 @@ SMART CAT FEEDER - FINAL 3D PRINT SET (everything printed, no laser cutting)
 Food-box version (no hopper), distance sensor centred. Every part fits a 200 x 200 x 200 mm bed,
 and each STL is already turned the way it should lie on the bed. Print each file once.
 
-STILL TO PRINT (8 files, in this folder)
+STILL TO PRINT (10 files, in this folder)
   Platform     platform_base_far, platform_base_near, platform_top_far, platform_top_near (walking face
                down, ribs up), platform_spacer
   Bowl         bowl_shelf, bowl_spacer, bowl_plate
+  Electronics  electronics_lid_left, electronics_lid_right (flat side down). The one-piece lid in
+               already_printed/ doesn't fit past the bowl-shelf rails: print these two halves, or cut the
+               old lid in two (docs/images/electronics_lid_cut_option_b.png). See PART_NOTES.txt.
 
 already_printed/   done, kept for reference (12 parts, 14 files):
                    cabinet_lower, cabinet_upper, auger_tube, auger_screw (M3 clearance holes 3.0 mm - see
                    SCREW HOLES below)
                    roof, front_panel_lower, front_panel_upper, electronics_lid, motor_cover, cable_duct,
-                   nfc_holder, nfc_clips (3.4 mm holes)
+                   nfc_holder, nfc_clips (3.4 mm holes). electronics_lid is the one-piece lid that doesn't fit
+                   (see above).
                    roof.3mf, cable_duct.3mf (Bambu Studio projects)
                    nfc_holder is the 7.1 mm tall version for the real PN532 board (2026-12-17). A holder
                    printed before then is 5 mm tall: the mode switch hits the shelf, so print it again.

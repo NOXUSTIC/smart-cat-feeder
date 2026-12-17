@@ -15,7 +15,15 @@ CABINET
   front_panel_lower.stl      171 x 3 x 150     print face down
   front_panel_upper.stl      171 x 4 x 115     print face down
   roof.stl                   200 x 200 x 82    print upside down; opening + 4 screw holes for the food box (see FOOD BOX)
-  electronics_lid.stl        195 x 137 x 7
+  electronics_lid_left.stl   111 x 136 x 8     flat side down (cable collar + finger grip up)
+  electronics_lid_right.stl  83 x 136 x 8      flat side down
+    The lid is in two halves: the bowl-shelf rails leave only 178 mm between them, so a one-piece 195 mm
+    lid can't get down to its ledges. Fit it before the bowl shelf: lower the RIGHT half flat between the
+    rails, slide it right under the rail onto the ledge; lower the LEFT half with its seam edge resting on
+    the right half, slide it left and it drops into place. One M3 x 8 socket cap per half in the ledge's
+    back pilot hole (short end of the 2.5 mm hex key). The front pilot holes are under the rails: unused.
+    The old one-piece lid (already_printed/electronics_lid.stl) does not fit: cut it in two as in
+    docs/images/electronics_lid_cut_option_b.png, or print these two halves.
 
 FOOD PATH
   auger_tube.stl             64 x 98 x 99      stand it on its flange, supports under the spout and riser

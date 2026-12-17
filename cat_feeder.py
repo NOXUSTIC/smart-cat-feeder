@@ -645,20 +645,38 @@ def hopper_lid():
     return lid.union(handle)
 
 # ============================================================== electronics bay lid
-def electronics_lid():
-    g = 0.25
+# Two halves: the bowl-shelf rails (8.5 mm in from each wall, y 20..165) sit above the lid ledges, so the gap
+# between them is only 178 mm and a one-piece 195 mm lid cannot get down past them. Each half is lowered flat
+# between the rails, then slid 8.5 mm out under its rail onto the ledge. Fit the right half first; rest the left
+# half's seam edge on it, slide it out and it drops in. The rails hold the halves down and the halves block each
+# other; one M3 x 8 socket cap per half, in the ledge's back pilot hole (y 178), stops it sliding. The front pilot
+# holes sit under the shelf rails and are not used. Drive the screw with the short end of a 2.5 mm hex key: the
+# expansion rail above leaves about 25 mm. Seam at x = LID_SEAM keeps the cable collar whole on the left half.
+LID_G, LID_SEAM, LID_SEAM_GAP = 0.6, 14.0, 0.6
+
+def _lid_half(side):
+    g = LID_G
     yb, xh = CY1 - T - g, HW - T - g
     cb = 12.0                                  # clears the back-corner chamfer
     pts = [(-xh, BAY_Y0 + g), (xh, BAY_Y0 + g), (xh, yb - cb), (xh - cb, yb), (-xh + cb, yb), (-xh, yb - cb)]
-    lid = prism(pts, BAY_Z1, BAY_Z1 + WALL).faces(">Z").edges().chamfer(0.8)
-    # raised collar where the 1 kg cell cable drops through (keeps crumbs out)
-    col = bx(-10.5, 10.5, 150.5, 165.5, BAY_Z1 + 2.4, BAY_Z1 + 7).edges("|Z").chamfer(2)
-    lid = lid.union(col).cut(bx(-8, 8, 153, 163, BAY_Z1 - 1, BAY_Z1 + 8))
-    for xs, y in ((-1, BAY_Y0 + 10), (-1, 178), (1, GX_Y + 19), (1, 178)):
-        xc = xs * (HW - T - 4)
-        lid = lid.cut(cylz(xc, y, BAY_Z1 - 1, BAY_Z1 + 3, M3_HOLE))
-        lid = lid.cut(csk_cone(xc, y, BAY_Z1 + WALL + 0.01, (0, 0, -1)))
+    sx = LID_SEAM - LID_SEAM_GAP / 2 if side < 0 else LID_SEAM + LID_SEAM_GAP / 2
+    x0, x1 = (-HW, sx) if side < 0 else (sx, HW)
+    lid = prism(pts, BAY_Z1, BAY_Z1 + WALL).intersect(bx(x0, x1, 0, CY1, BAY_Z1 - 1, BAY_Z1 + WALL + 1))
+    lid = lid.faces(">Z").edges().chamfer(0.8)
+    lid = lid.cut(cylz(side * (HW - T - 4), 178, BAY_Z1 - 1, BAY_Z1 + WALL + 1, M3_HOLE))   # back screw
+    # finger grip by the seam, to lift the seam edge when taking a half out
+    gx = sx - 14 if side < 0 else sx + 14      # clear of where the left half rests while fitting
+    lid = lid.union(bx(gx - 1.25, gx + 1.25, 100, 120, BAY_Z1 + WALL - 0.01, BAY_Z1 + WALL + 5).edges(">Z").chamfer(1.0))
+    if side < 0:   # raised collar where the 1 kg cell cable drops through (keeps crumbs out)
+        col = bx(-10.5, 10.5, 150.5, 165.5, BAY_Z1 + 2.4, BAY_Z1 + 7).edges("|Z").chamfer(2)
+        lid = lid.union(col).cut(bx(-8, 8, 153, 163, BAY_Z1 - 1, BAY_Z1 + 8))
     return lid
+
+def electronics_lid_left():
+    return _lid_half(-1)
+
+def electronics_lid_right():
+    return _lid_half(1)
 
 # ============================================================== motor cover + cable duct
 MC_HALF, MC_Y1 = 35.0, 252.0
@@ -1033,7 +1051,7 @@ PRINT = {
     "front_panel_lower": front_panel_lower, "front_panel_upper": front_panel_upper,
     "roof": roof, "auger_tube": auger_tube, "auger_screw": auger_screw,
     "motor_cover": motor_cover, "cable_duct": cable_duct,
-    "electronics_lid": electronics_lid,
+    "electronics_lid_left": electronics_lid_left, "electronics_lid_right": electronics_lid_right,
     "platform_base_far": platform_base_far, "platform_base_near": platform_base_near,
     "platform_top_far": platform_top_far, "platform_top_near": platform_top_near,
     "platform_spacer": platform_spacer, "bowl_shelf": bowl_shelf,
@@ -1051,7 +1069,7 @@ COLORS = {   # warm white shell, terracotta face, slate-blue food path, sage sca
     "front_panel_lower": _FACE, "front_panel_upper": (0.80, 0.42, 0.26),
     "roof": _DARK, "auger_tube": _BLUE, "auger_screw": (0.25, 0.38, 0.60), "chute": _BLUE,
     "hopper": _SHELL, "hopper_lid": _DARK,
-    "motor_cover": _DARK, "cable_duct": _DARK, "electronics_lid": (0.36, 0.40, 0.46),
+    "motor_cover": _DARK, "cable_duct": _DARK, "electronics_lid_left": (0.36, 0.40, 0.46), "electronics_lid_right": (0.40, 0.44, 0.50),
     "platform_base_far": _DARK, "platform_base_near": (0.34, 0.37, 0.42),
     "platform_spacer": (0.90, 0.75, 0.25),
     "platform_top_far": _SAGE, "platform_top_near": (0.52, 0.66, 0.55),

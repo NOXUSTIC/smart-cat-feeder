@@ -35,7 +35,7 @@ def load(path, name, kind):
 
 PRINTED = ["cabinet_lower", "cabinet_upper", "roof", "auger_tube", "auger_screw", "motor_cover", "cable_duct",
            "platform_base_far", "platform_base_near", "platform_spacer", "platform_top_far", "platform_top_near",
-           "electronics_lid", "bowl_shelf", "front_panel_lower", "front_panel_upper",
+           "electronics_lid_left", "electronics_lid_right", "bowl_shelf", "front_panel_lower", "front_panel_upper",
            "bowl_spacer", "bowl_plate", "nfc_holder", "nfc_clips", "expansion_plate"]
 for n in PRINTED:
     load(os.path.join(OUT, "stl", n + ".stl"), n, "print")
@@ -50,7 +50,7 @@ GROUPS = [  # step, title, offset, members
     (3, "Cabinet lower + electronics bay (Mega, controller PCB, 5 V modules, sockets)", (0, 0, 0),
      ["cabinet_lower", "ref_arduino_mega2560", "ref_controller_pcb", "ref_mp1584_1", "ref_mp1584_2", "ref_mp1584_3",
       "ref_hx711_platform", "ref_hx711_bowl", "ref_dc_jack", "ref_rocker_switch", "ref_gx16_socket"]),
-    (4, "Electronics lid", (0, 0, 70), ["electronics_lid"]),
+    (4, "Electronics lid (2 halves) + 2 x M3 x 8", (0, 0, 70), ["electronics_lid_left", "electronics_lid_right"]),
     (5, "Bowl shelf + NFC reader under it + 1 kg cell, bowl plate, bowl", (0, 0, 140),
      ["bowl_shelf", "nfc_holder", "nfc_clips", "ref_pn532_nfc", "ref_loadcell_1kg",
       "bowl_spacer", "bowl_plate", "ref_bowl"]),
@@ -250,7 +250,7 @@ views = [
         lab(ix, ["bowl_plate"], "Bowl plate", P, side="L"), lab(ix, ["ref_loadcell_1kg"], "1 kg load cell", B, side="R"),
         lab(ix, ["bowl_shelf"], "Bowl shelf", P, side="L"),
         lab(ix, ["nfc_holder"], "NFC holder", P, side="L"), lab(ix, ["ref_pn532_nfc"], "PN532 NFC reader", B, side="L"),
-        lab(ix, ["electronics_lid"], "Electronics lid", P, side="R"),
+        lab(ix, ["electronics_lid_left", "electronics_lid_right"], "Electronics lid (2 halves)", P, side="R"),
         lab(ix, ["ref_arduino_mega2560"], "Arduino Mega", B, side="L"),
         lab(ix, ["front_panel_lower"], "Front panel", P, side="L", zmax=120)]},
 ]
