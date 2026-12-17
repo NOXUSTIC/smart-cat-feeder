@@ -10,7 +10,7 @@
 
   Board: "ESP32 Dev Module" (esp32 core 3.x). No extra libraries.
   Setup: copy secrets.example.h to secrets.h and fill it in.
-  Link: Serial2, RX2 = GPIO16 (from Mega TX1 18 through a 1k / 2k divider), TX2 = GPIO17 (to Mega RX1 19), 115200.
+  Link: Serial2, RX2 = GPIO16 (from Mega TX1 18 through the PCB divider: 2.2k in series, 2 x 2.2k to GND = 3.3 V), TX2 = GPIO17 (to Mega RX1 19), 115200.
 */
 #include <WiFi.h>
 #include <WebServer.h>
