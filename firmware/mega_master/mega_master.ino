@@ -44,7 +44,7 @@ const unsigned STEP_US = 600;            // cruise step period (about 62 rpm)
 const bool AUGER_INVERT = false;         // flip if the auger turns the wrong way
 const float BOWL_TOL_G = 1.5;            // stop when within this of the target
 const uint8_t MAX_CHUNKS = 80;           // half turns per meal before giving up
-const uint8_t NO_GAIN_CHUNKS = 4;        // half turns with no weight gain = jam or empty hopper
+const uint8_t NO_GAIN_CHUNKS = 4;        // half turns with no weight gain = jam or empty food box
 const uint8_t MAX_JAMS = 3;
 const float CAT_MIN_KG = 1.5, CAT_MAX_KG = 12.0;
 const float PORTION_MAX_G = 40.0;        // hard cap per meal, whatever the profile says
