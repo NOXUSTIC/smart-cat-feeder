@@ -4,12 +4,15 @@ Run with KiCad's own Python:
     "C:/Program Files/KiCad/10.0/bin/python.exe" tools/pcb_v9.py
 Writes output/pcb_v9/cat_feeder_v9.kicad_pcb (+ .kicad_pro).
 
-The board replaces the 145 x 60 mm perfboard in the drawer: same outline, same 4 x M3 holes
-(5 mm from each edge), same 10 mm standoffs. Copper on the BOTTOM only, components on top.
+Rev D: the board is 153 x 56 mm. Its 4 x M3 holes are exactly where rev C's were (135 x 50 mm apart), so it
+fits the 4 standoffs already printed in cabinet_lower; the outline grew 0.75 mm left, 7.25 mm right and lost
+2 mm top and bottom. Same 10 mm standoffs. Copper on the BOTTOM only, components on top.
 It carries the ESP32 DevKit V1 (30-pin) and the A4988 in female headers, the Mega-to-ESP32 serial
 divider, the two 100 uF capacitors, and a labelled connector for every wire in the drawer.
 
-Coordinates below are board millimetres: x right, y down, (0, 0) = top-left corner. The top edge
+Coordinates below are the rev C board millimetres (x right, y down) so the holes stay put: the rev D board
+runs from x -0.75 to 152.25 and y 2 to 58 (BX0..BX1, BY0..BY1); its top-left corner is (50, 50) on the KiCad
+page. The top edge
 faces the Arduino Mega / drawer door, the bottom edge faces the partition (front).
 Rev C layout: TOP EDGE = power. One row of six 2-pin 5.08 mm screw terminals, wire openings facing out:
 J9 ESP32 5V (MP1584 #1 out), J3 devices 5V (MP1584 #3 out), J1 12V in, J2/J4/J11 12V out to MP1584 #1/#2/#3 in.
@@ -20,15 +23,17 @@ The A4988 is turned 180 deg (VMOT under the 12 V feed). One wire link (W1) carri
 
 The matching schematic is made by tools/sch_v9.py (run it after this script).
 """
+import math
 import os
 import pcbnew
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "output", "pcb_v9")
 os.makedirs(OUT, exist_ok=True)
 LIB = r"C:/Program Files/KiCad/10.0/share/kicad/footprints"
-OX, OY = 50.0, 50.0                    # board origin on the KiCad page
-W, H = 145.0, 60.0
-HOLES = [(5, 5), (140, 5), (5, 55), (140, 55)]
+BX0, BY0, BX1, BY1 = -0.75, 2.0, 152.25, 58.0   # rev D outline, 153 x 56 mm
+OX, OY = 50.0 - BX0, 50.0 - BY0                  # puts the board's top-left corner at (50, 50) on the KiCad page
+W, H = BX1 - BX0, BY1 - BY0
+HOLES = [(5, 5), (140, 5), (5, 55), (140, 55)]   # = 5.75 / 3 mm from the rev D edges, same place as rev C
 
 mm = pcbnew.FromMM
 
@@ -148,6 +153,10 @@ def place(lib, name, ref, value, x, y, rot=0.0, pad_d=None, show_ref=True):
     if lib != MYLIB and not os.path.exists(os.path.join(MYLIB_DIR, name + ".kicad_mod")):
         src = pcbnew.FootprintLoad(os.path.join(LIB, lib + ".pretty"), name)
         single_side(src, pad_d)
+        if name == T2:                                  # rev D: the pin-1 arrow sits outside the block, past the
+            for g in list(src.GraphicalItems()):        # top edge; + / - are printed under every pad instead
+                if g.GetLayer() == pcbnew.F_SilkS and g.GetShape() == pcbnew.SHAPE_T_POLY:
+                    src.Remove(g)
         src.Reference().SetVisible(False)
         src.Value().SetVisible(False)
         pcbnew.FootprintSave(MYLIB_DIR, src)
@@ -172,7 +181,7 @@ T2 = "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal"
 
 # TOP EDGE - power entry: one row of 2-pin 5.08 mm screw terminals, wire openings facing out.
 # (ref, label, net of left pad, net of right pad); block pitch 11.3 mm
-TERM_Y, TERM_X0, TERM_P = 5.5, 13.0, 11.3
+TERM_Y, TERM_X0, TERM_P = 6.9, 13.0, 11.3                # rev D: 1.4 mm lower, room for the two strips above
 TERMS = [("J9", "ESP32 5V", "+5V_ESP", "GND"),          # from MP1584 #1 OUT
          ("J3", "DEVICES 5V", "+5V_DEV_IN", "GND"),        # from MP1584 #3 OUT
          ("J1", "12V IN", "+12V", "GND"),               # from the 12 V supply
@@ -267,10 +276,11 @@ if missing:
     raise SystemExit(f"pin map entries with no pad: {missing}")
 
 # ------------------------------------------------------------------ tracks (all on B.Cu)
-# Top edge, above the terminal pads: 5 V devices strip (outer, y 1.2) and 12 V strip (inner, y 3.0).
-# Under the terminal row: GND bus (y 11). Bottom edge, under the header row: GND rail (y 58.3).
+# Top edge, above the terminal pads: 5 V devices strip (outer, y 2.9, 0.7 wide) and 12 V strip (inner, y 4.4):
+# 0.65 mm apart, easy for home etching.
+# Under the terminal row: GND bus (y 11). Bottom edge, under the header row: GND rail (y 56.4).
 # Mid-board: GND line (y 27) and 5 V line (y 29.35) running into the A4988 from the left.
-Y5, Y12, YG, YR, YGL, Y5L = 1.2, 3.0, 11.0, 58.3, 27.0, 29.35
+Y5, Y12, YG, YR, YGL, Y5L = 2.9, 4.4, 11.0, 56.4, 27.0, 29.35
 YA_IN, YA_OUT = 51.8, 50.3                              # header-to-header links above the bottom row
 
 
@@ -289,14 +299,14 @@ def drop(x):
 
 TR = [
     # ---- 5 V devices (MP1584 #3): J3 up to the top strip; left edge -> NFC; right edge -> W1 -> A4988 -> mid line
-    ("+5V_DEV_IN", 1.0, [(TX[1], TERM_Y), (TX[1], Y5)]),
-    ("+5V_DEV_IN", 0.8, [(12.0, BY), (12.0, 52.5), (10.5, 51.0), (10.5, Y5), (132.0, Y5), (132.0, W1_Y)]),
-    ("+5V_DEV", 1.0, [(119.3, W1_Y), (52.64, W1_Y)]),                                    # 5 V line
+    ("+5V_DEV_IN", 0.8, [(TX[1], TERM_Y), (TX[1], Y5)]),
+    ("+5V_DEV_IN", 0.7, [(12.0, BY), (12.0, 52.5), (10.5, 51.0), (10.5, Y5), (132.0, Y5), (132.0, W1_Y)]),
+    ("+5V_DEV", 1.0, [(119.3, W1_Y), (52.64, W1_Y), (52.64, 51.5)]),                     # 5 V line, turns down
     ("+5V_DEV", 0.8, [(115.24, W1_Y), (115.24, A_YP)]),                                  # -> A4988 VDD
     ("+5V_DEV", 0.8, [(105.08, W1_Y), (105.08, A_YL)]),                                  # -> MS2
     ("+5V_DEV", 0.6, [(102.54, A_YL), (105.08, A_YL)]),                                  # MS1 + MS2 = 1/8 step
     ("+5V_DEV", 0.8, [(72.0, 26.5), (72.0, W1_Y)]),                                      # C2 +
-    ("+5V_DEV", 0.8, [(52.64, W1_Y), (52.64, 51.5), (51.37, 52.8), (51.37, BY)]),       # -> I2C 5V
+    ("+5V_DEV", 0.8, [(52.64, 51.5), (51.37, 52.8), (51.37, BY)]),                       # -> I2C 5V
     ("+5V_DEV", 0.8, [(62.80, W1_Y), (62.80, BY)]),                                      # -> HX711 platform 5V
     ("+5V_DEV", 0.8, [(93.28, W1_Y), (93.28, BY)]),                                      # -> HX711 bowl 5V
     link("+5V_DEV", 51.37, 53.91),
@@ -304,10 +314,11 @@ TR = [
     ("+5V_ESP", 1.0, [(TX[0], TERM_Y), (13.0, 16.0)]),
     ("+5V_ESP", 0.8, [(13.0, 16.0), (13.0, 18.54)]),
     # ---- 12 V: J1, J2, J4, J11 up to the strip, down to C1 + and A4988 VMOT
-    ("+12V", 1.2, [(TX[2], TERM_Y), (TX[2], Y12), (A_X0, Y12), (A_X0, A_YP)]),
-    ("+12V", 1.2, [(TX[3], TERM_Y), (TX[3], Y12)]),
-    ("+12V", 1.2, [(TX[4], TERM_Y), (TX[4], Y12)]),
-    ("+12V", 1.2, [(TX[5], TERM_Y), (TX[5], Y12)]),
+    ("+12V", 1.0, [(TX[2], TERM_Y), (TX[2], Y12), (A_X0, Y12), (A_X0, Y12 + 3.0)]),      # strip, rounded turn
+    ("+12V", 1.2, [(A_X0, Y12 + 3.0), (A_X0, A_YP)]),                                     # down to VMOT (motor)
+    ("+12V", 1.0, [(TX[3], TERM_Y), (TX[3], Y12)]),
+    ("+12V", 1.0, [(TX[4], TERM_Y), (TX[4], Y12)]),
+    ("+12V", 1.0, [(TX[5], TERM_Y), (TX[5], Y12)]),
     # ---- GND: bus under the terminals -> x 74.58 -> GND line -> C1 - and A4988 GND
     ("GND", 1.5, [(15.54, 16.0), (15.54, YG), (TX[5] + 5.08, YG)]),
     ("GND", 1.5, [(TX[5] + 5.08, TERM_Y), (74.58, YGL), (102.54, YGL), (102.54, A_YP)]),
@@ -315,9 +326,8 @@ TR = [
     ("GND", 0.8, [(72.0, 24.0), (74.58, 24.0)]),                                         # C2 -
     ("GND", 1.2, [(15.54, 16.0), (15.54, 41.4)]),                                        # ESP32 GND, under module
     ("GND", 1.0, [(15.54, 41.4), (15.54, 44.0), (14.54, 45.0), (14.54, BY)]),
-    ("GND", 1.5, [(14.54, YR), (90.74, YR)]),                                            # bottom rail
-    ("GND", 1.0, [(14.54, BY), (14.54, YR)]),
-    drop(56.45), drop(58.99), drop(65.34), drop(90.74),
+    ("GND", 1.2, [(14.54, BY), (14.54, YR), (90.74, YR), (90.74, BY)]),                   # bottom rail
+    drop(56.45), drop(58.99), drop(65.34),
     link("GND", 56.45, 58.99),
     ("GND", 0.6, [(20.62, 37.0), (15.54, 37.0)]),                                        # R3
     # ---- motor: A4988 power row up, over VDD, down the right side to the JST in the bottom row
@@ -341,8 +351,7 @@ TR = [
     arc("D24_HXB_DT", 79.31, 88.20, YA_OUT),
     # ---- Mega D18/D19 -> serial divider / ESP32
     ("D18_TX1", 0.6, [(29.78, BY), (29.78, 45.5)]),
-    ("ESP_RX2", 0.6, [(19.62, 45.5), (22.4, 43.2), (25.70, 43.2), (25.70, 41.4)]),
-    ("ESP_RX2", 0.6, [(25.70, 41.4), (25.70, 37.0)]),
+    ("ESP_RX2", 0.6, [(19.62, 45.5), (22.4, 43.35), (25.70, 43.35), (25.70, 37.0)]),        # through the RX2 pad
     ("DIV_MID", 0.6, [(25.70, 26.84), (20.62, 26.84)]),
     ("D19_ESP_TX2", 0.6, [(32.32, BY), (32.32, 43.3), (28.24, 43.3), (28.24, 41.4)]),
 ]
@@ -350,40 +359,61 @@ for x in TX[:5]:                                       # every terminal's GND pa
     TR.append(("GND", 1.2, [(x + 5.08, TERM_Y), (x + 5.08, YG)]))
 
 
-# 45-degree corners: every right-angle bend becomes a short chamfer (up to CHAMFER mm each way).
-# A bend is left square where a pad sits on it or another track joins near it (so nothing is cut off).
+# Rounded corners: every bend becomes a true arc (KiCad PCB_ARC), tangent to both straight runs.
+# The arc starts up to CHAMFER mm before the corner (less on short runs: at most 45 % of either run),
+# and stops 1 mm short of the nearest pad or track joint, so nothing is cut off. A right-angle bend gets
+# a radius of up to 1.5 mm, a 45-degree bend a wider, gentler one. A bend is left sharp only where a pad
+# sits on it (the round pad covers that corner).
 CHAMFER = 1.5
 KEEP = list(PINS) + [p for _, _, pts in TR for p in (pts[0], pts[-1])]
 
 
-def chamfer(pts):
-    out = [pts[0]]
+def rounded(pts):
+    """Polyline -> list of ("L", a, b) straight pieces and ("A", a, mid, b) arcs."""
+    out, cur = [], pts[0]
     for i in range(1, len(pts) - 1):
-        p0, p1, p2 = out[-1], pts[i], pts[i + 1]
+        p0, p1, p2 = pts[i - 1], pts[i], pts[i + 1]
         ax, ay = p1[0] - p0[0], p1[1] - p0[1]
         bx, by = p2[0] - p1[0], p2[1] - p1[1]
-        la, lb = abs(ax) + abs(ay), abs(bx) + abs(by)
-        square = (ax == 0 or ay == 0) and (bx == 0 or by == 0) and abs(ax * bx + ay * by) < 1e-9
-        c = min(CHAMFER, 0.45 * la, 0.45 * lb) if la and lb else 0
-        near = sum(1 for k in KEEP if abs(k[0] - p1[0]) + abs(k[1] - p1[1]) < c + 1.0)
-        if not square or c < 0.4 or near:
-            out.append(p1)
+        la, lb = math.hypot(ax, ay), math.hypot(bx, by)
+        ux, uy, vx, vy = ax / la, ay / la, bx / lb, by / lb
+        turn = math.acos(max(-1.0, min(1.0, ux * vx + uy * vy)))      # 0 = straight on
+        near = min([abs(k[0] - p1[0]) + abs(k[1] - p1[1]) for k in KEEP if k != p0 and k != p2] + [99])
+        t = min(CHAMFER, 0.45 * la, 0.45 * lb, near - 1.0)             # tangent length
+        if turn < math.radians(5) or t < 0.4:
+            out.append(("L", cur, p1))
+            cur = p1
             continue
-        out.append((p1[0] - ax / la * c, p1[1] - ay / la * c))
-        out.append((p1[0] + bx / lb * c, p1[1] + by / lb * c))
-    out.append(pts[-1])
+        r = t / math.tan(turn / 2)
+        s_ = (p1[0] - ux * t, p1[1] - uy * t)
+        e_ = (p1[0] + vx * t, p1[1] + vy * t)
+        side = 1 if ux * vy - uy * vx > 0 else -1                       # left or right turn
+        cx, cy = s_[0] - side * uy * r, s_[1] + side * ux * r          # centre, normal to the first run
+        mx, my = (s_[0] + e_[0]) / 2 - cx, (s_[1] + e_[1]) / 2 - cy
+        lm = math.hypot(mx, my)
+        mid = (cx + mx / lm * r, cy + my / lm * r)
+        out.append(("L", cur, s_))
+        out.append(("A", s_, mid, e_))
+        cur = e_
+    out.append(("L", cur, pts[-1]))
     return out
 
 
 bends = 0
 for n, w, pts in TR:
-    new = chamfer(pts)
-    bends += (len(new) - len(pts))
-    pts = new
-    for a, b in zip(pts, pts[1:]):
-        t = pcbnew.PCB_TRACK(board)
-        t.SetStart(V(*a))
-        t.SetEnd(V(*b))
+    for piece in rounded(pts):
+        if piece[0] == "A":
+            bends += 1
+            t = pcbnew.PCB_ARC(board)
+            t.SetStart(V(*piece[1]))
+            t.SetMid(V(*piece[2]))
+            t.SetEnd(V(*piece[3]))
+        else:
+            if abs(piece[1][0] - piece[2][0]) + abs(piece[1][1] - piece[2][1]) < 1e-6:
+                continue
+            t = pcbnew.PCB_TRACK(board)
+            t.SetStart(V(*piece[1]))
+            t.SetEnd(V(*piece[2]))
         t.SetWidth(mm(w))
         t.SetLayer(pcbnew.B_Cu)
         t.SetNet(net(n))
@@ -404,7 +434,7 @@ def shape(kind, layer, a, b, w=0.15, fill=False):
     return s
 
 
-shape(pcbnew.SHAPE_T_RECT, pcbnew.Edge_Cuts, (0, 0), (W, H), 0.1)
+shape(pcbnew.SHAPE_T_RECT, pcbnew.Edge_Cuts, (BX0, BY0), (BX1, BY1), 0.1)
 
 CU = pcbnew.LSET()
 CU.AddLayer(pcbnew.F_Cu)
@@ -429,15 +459,15 @@ for hx, hy in HOLES:                               # brass standoff + washer: no
 z = pcbnew.ZONE(board)
 z.SetLayer(pcbnew.B_Cu)
 z.SetNet(net("GND"))
-z.SetLocalClearance(mm(0.6))
+z.SetLocalClearance(mm(0.8))                       # wide gap round the pour: hand etching
 z.SetMinThickness(mm(0.5))
 z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
-z.SetThermalReliefGap(mm(0.6))
+z.SetThermalReliefGap(mm(0.8))
 z.SetThermalReliefSpokeWidth(mm(0.8))
 z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
 o = z.Outline()
 o.NewOutline()
-for x, y in ((0.5, 0.5), (W - 0.5, 0.5), (W - 0.5, H - 0.5), (0.5, H - 0.5)):
+for x, y in ((BX0 + 0.5, BY0 + 0.5), (BX1 - 0.5, BY0 + 0.5), (BX1 - 0.5, BY1 - 0.5), (BX0 + 0.5, BY1 - 0.5)):
     o.Append(mm(OX + x), mm(OY + y))
 board.Add(z)
 
@@ -473,22 +503,22 @@ def line(a, b, layer=SILK, w=0.15):
 # ---- top edge: power entry row, polarity + ref under each block, name below
 for (ref, lab, nl, nr), x in zip(TERMS, TX):
     for px, n in ((x, nl), (x + 5.08, nr)):
-        text("-" if n == "GND" else "+", px, 12.6, 1.0, bold=True)
-    text(ref, x + 2.54, 12.6, 0.8)
-    text(lab, x + 2.54, 13.75, 0.8, bold=True)
+        text("-" if n == "GND" else "+", px, 12.9, 0.9, bold=True)
+    text(ref, x + 2.54, 12.9, 0.8)
+    text(lab, x + 2.54, 13.95, 0.8, bold=True)
 
-# ---- bottom edge: pin labels under each header, name under that
+# ---- bottom edge: pin labels under each header, name above it
 for ref, lab, x0, nets, labs in HDRS:
     for i, s in enumerate(labs):
         text(s, x0 + 2.54 * i, 56.6, 0.8)
-    text(lab, x0 + 1.27 * (len(nets) - 1), 58.7, 0.8, bold=True)
+    text(lab, x0 + 1.27 * (len(nets) - 1), 51.7, 0.8, bold=True)
 for i, s in enumerate(["1B", "1A", "2A", "2B"]):
     text(s, J12_X0 + 2.5 * i, 51.0, 0.8)
-text("MOTOR", J12_X0 + 3.75, 58.7, 0.8, bold=True)
+text("MOTOR", J12_X0 + 12.0, 54.0, 0.8, rot=90, bold=True)
 
 # ---- ESP32
-box(8.6, 14.55, 60.1, 42.85, FAB)
-box(8.6, 14.55, 60.1, 42.85, SILK, 0.12)
+box(8.6, 14.7, 60.1, 42.85, FAB)
+box(8.6, 14.7, 60.1, 42.85, SILK, 0.12)
 text("ESP32 DevKit V1 (30-pin)", 44.0, 29.0, 1.2, SILK, bold=True)
 text("<- USB end", 44.0, 32.0, 1.0)
 text("RX2", 25.70, 39.0, 0.7)
@@ -515,8 +545,8 @@ text("W1 = 0R link", 125.65, 32.3, 0.8)
 
 # ---- title block (top right, beside the power row)
 box(80.5, 4.6, 131.0, 13.0, SILK, 0.12)
-text("SMART CAT FEEDER v9  -  CONTROLLER BOARD  rev C", 105.75, 6.1, 0.9, bold=True)
-text("1 layer, copper bottom | 145 x 60 mm | M3 x 10 standoffs", 105.75, 7.8, 0.8)
+text("SMART CAT FEEDER v9  -  CONTROLLER BOARD  rev D", 105.75, 6.1, 0.9, bold=True)
+text("1 layer, copper bottom | 153 x 56 mm | M3 x 10 standoffs", 105.75, 7.8, 0.8)
 text("3 x MP1584EN fixed 5 V buck:  #1 OUT -> J9 (ESP32)", 105.75, 9.5, 0.8)
 text("#2 OUT -> MEGA 5V/GND (direct)   #3 OUT -> J3 (devices)", 105.75, 11.2, 0.8)
 
@@ -525,4 +555,4 @@ out = os.path.join(OUT, "cat_feeder_v9.kicad_pcb")
 filler = pcbnew.ZONE_FILLER(board)
 filler.Fill(board.Zones())
 pcbnew.SaveBoard(out, board)
-print("saved", out, "footprints", len(FPS), "tracks", len(board.GetTracks()), "nets", len(NETS), "corners chamfered", bends)
+print("saved", out, "footprints", len(FPS), "tracks", len(board.GetTracks()), "nets", len(NETS), "corners rounded", bends)

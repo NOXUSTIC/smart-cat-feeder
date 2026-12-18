@@ -1,13 +1,16 @@
-SMART CAT FEEDER v9 - CONTROLLER PCB (single layer), rev C
+SMART CAT FEEDER v9 - CONTROLLER PCB (single layer), rev D
 ============================================================
 
-Board 145 x 60 mm, 1.6 mm FR-4, copper on the BOTTOM only, parts on top. It replaces the
-14.5 x 6 cm perfboard in the drawer: same outline, same 4 x M3 holes (5 mm from each edge),
-same M3 x 10 brass standoffs. The board is linked to a full KiCad schematic.
+Board 153 x 56 mm, 1.6 mm FR-4, copper on the BOTTOM only, parts on top. Rev D only changes the
+outline (rev C was 145 x 60): the 4 x M3 holes are exactly where they were (135 x 50 mm apart, now
+5.75 mm from the left edge, 12.25 mm from the right, 3 mm from the top and bottom), so the board fits
+the 4 standoffs already printed in cabinet_lower, with M3 x 10 brass standoffs as before. To make room
+at the top edge the screw terminals sit 1.4 mm lower; the tracks along the top and bottom edges moved
+in with the edges. The board is linked to a full KiCad schematic.
 Checks: schematic ERC 0 errors / 0 warnings; board DRC with schematic parity 0 violations,
 0 unconnected pads, 0 footprint errors (board and schematic match part for part, pin for pin).
 
-Rev C layout:
+Layout (rev C, kept in rev D):
   TOP EDGE    = power. All six screw terminals in one row (2-pin 5.08 mm, openings facing out).
   BOTTOM EDGE = signals. Every other connector in one straight row, left to right:
                 NFC | MEGA D16-21 | I2C (OLED + ToF) | HX711 PLATFORM | MEGA D22-25 | HX711 BOWL |
@@ -28,7 +31,7 @@ FILES
   gerber_cat_feeder_v9.zip       the same, zipped - upload this to the shop
   toner_transfer_B_Cu_1to1.pdf   for etching at home: print at 100 % (NO "fit to page"), black = copper.
                                  It is drawn as seen from the top: do NOT mirror it for the bottom layer.
-                                 Check the printout: the board outline must measure exactly 145 x 60 mm.
+                                 Check the printout: the board outline must measure exactly 153 x 56 mm.
   placement_top.pdf              part outlines and labels, for placing parts / as a sticker on top
   images/                        3D renders (top, bottom, angled)
 
