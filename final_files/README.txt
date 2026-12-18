@@ -7,6 +7,9 @@ IN THIS FOLDER
                        and FINAL_3D_PRINT/PART_NOTES.txt (what each part is, food box, PCB mounting).
                          already_printed/   parts that are done
                          optional/          expansion_plate, only if you add parts to the side rails later
+  PCB_PRINT/           Sheets for making the controller PCB by hand (toner transfer + ferric chloride).
+                       Read PCB_PRINT/README.txt. Rev D (153 x 56 mm) is current; rev C files are kept.
+                       Easiest: print "A4 copper + silkscreen mirrored 153x56 rev D (2 of each).pdf" at 100 %.
   Smart_Cat_Feeder_Team_Checklist_and_Costs.xlsx
                        tab Feeder: team checklist, print-done checklist, print weights + cost,
                                    electronics invoice (BOT-INV-26130743)
@@ -18,8 +21,9 @@ EVERYTHING ELSE (one copy each, elsewhere in the repo)
   Assembly pictures    ../docs/images/  (food box, cabinet joint, split parts, lid fixing, overload stops)
   Parts to buy         ../docs/BOM_RoboticsBD.md, ../docs/Cat_Feeder_Components_To_Buy.docx
   Invoice              ../docs/purchases/BOT-INV-26130743.pdf
-  Reports              ../docs/  (CSE360 report, build documentation, component lists)
-  Controller PCB       ../output/pcb_v9/  (KiCad project, gerbers, toner_transfer_B_Cu_1to1.pdf, schematic.pdf)
+  Reports              ../docs/  (CSE360 report, build documentation, component lists; see ../docs/README.md)
+  Controller PCB       PCB_PRINT/ (print sheets); ../output/pcb_v9/ (KiCad project, Gerbers, schematic.pdf)
+  Motor current        ../docs/WIRING.md, A4988 section (Vref 0.64 V = 0.8 A with R100 sense resistors)
   Firmware             ../firmware/
 
 Food storage: a 1 L PP food box screwed onto the roof (4x M3 x 10 + washers + nuts). There is no hopper.
