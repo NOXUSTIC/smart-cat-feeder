@@ -257,21 +257,21 @@ MEGA_USB = (-6.35, 9.9, 32.4, 44.4, 10.9)       # USB-B socket: local x0, x1, y0
 MEGA_JACK = (-1.8, 12.5, 3.3, 12.3, 11.0)        # DC jack (unused: the Mega is fed 5 V from MP1584 #2)
 MEGA_USB_Y = MEGA_O[1] + (MEGA_USB[2] + MEGA_USB[3]) / 2
 MEGA_USB_Z = BOARD_Z + MEGA_PCB[2] + MEGA_USB[4] / 2
-# Controller PCB (output/pcb_v9, KiCad): 145 x 60 x 1.6, ESP32 DevKit V1 + A4988 in female headers, all screw
+# Controller PCB (output/pcb_v9, KiCad, rev D): 153 x 56 x 1.6, ESP32 DevKit V1 + A4988 in female headers, all screw
 # terminals and signal headers. It sits behind the Mega on 4 printed M3 standoffs (same height as the Mega's).
 # Board coords (u right, v down from the power-terminal edge) -> world: x = CTRL_X0 + u, y = CTRL_YT - v.
 # The power terminals face the back wall (12 V jack), the signal headers face the Mega, the ESP32 USB the left wall.
-CTRL_PCB = (145.0, 60.0, 1.6)
-CTRL_X0, CTRL_YT = -96.0, 180.0
-CTRL_HOLES = ((5.0, 5.0), (140.0, 5.0), (5.0, 55.0), (140.0, 55.0))
+CTRL_PCB = (153.0, 56.0, 1.6)
+CTRL_X0, CTRL_YT = -96.75, 178.0                # 0.75 mm clear of the left wall and of the HX711 boards
+CTRL_HOLES = ((5.75, 3.0), (140.75, 3.0), (5.75, 53.0), (140.75, 53.0))   # same spots as on the 145 x 60 rev C board
 CTRL_STEP = "controller_pcb_v9.step"            # kicad-cli pcb export step --user-origin 50x50mm (board corner = 0,0)
 SOCKET_H, MODULE_PINS_H = 8.5, 2.5              # female header height, plastic spacer of a module's own pins
 MODULE_Z0 = BOARD_Z + CTRL_PCB[2] + SOCKET_H + MODULE_PINS_H     # underside of the ESP32 / A4988 module
 ESP_PCB = (28.3, 51.5, 1.6)                     # ESP32 DevKit V1 30-pin, long axis along x, USB end to the left
-ESP_C = (CTRL_X0 + 30.78, CTRL_YT - 28.70)      # centre of the two 1.0 in pin rows on the PCB
+ESP_C = (CTRL_X0 + 31.53, CTRL_YT - 26.70)      # centre of the two 1.0 in pin rows on the PCB
 ESP_Z0 = MODULE_Z0
 ESP_ROWS = 25.4                                 # pin-row spacing on the PCB (alt 0.9 in row also drilled)
-A4988_C = (CTRL_X0 + 108.89, CTRL_YT - 29.35)   # A4988 carrier 20.3 x 15.2, + heatsink
+A4988_C = (CTRL_X0 + 109.64, CTRL_YT - 27.35)   # A4988 carrier 20.3 x 15.2, + heatsink
 USB_X, USB_Y = -HW, ESP_C[1]                    # ESP32 micro-USB slot in the LEFT wall (programming)
 USB_Z = ESP_Z0 + ESP_PCB[2] + 1.5
 DC_X, SW_X, PWR_Z = 75.0, 50.0, 20.0      # 12 V jack (D11) + KCD1 rocker (19 x 13 cut-out)
