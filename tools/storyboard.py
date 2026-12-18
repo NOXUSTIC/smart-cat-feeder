@@ -30,7 +30,7 @@ TEX_B64 = base64.b64encode(open(os.path.join(CAT_DIR, "Cat_diffuse.jpeg"), "rb")
 CAT_SCALE = 250.0 / 632.0          # model back height 632 units -> 250 mm shoulder
 geo = {"G": G, "bowlY": cf.BOWL_Y, "bowlZ": cf.BOWL_Z0, "outY": cf.OUTLET_Y,
        "seatZ": cf.BOWL_SEAT[2], "tilt": cf.BOWL_TILT, "spoutZ": cf.SPOUT_Z0, "axisZ": cf.AXIS_Z, "tofX": cf.TOF_X, "tofZ": cf.TOF_Z,
-       "rfidZ": cf.RFID_ZC, "platY": cf.PC_Y}
+       "rfidZ": cf.SH_Z - cf.NFC_PAD - cf.NFC_PCB[2] / 2, "rfidY": cf.NFC_C[1], "platY": cf.PC_Y}
 
 html = r"""<!doctype html><html><head><meta charset="utf-8">
 <style>
@@ -109,7 +109,7 @@ function bent(geo, P) {
   for (let i = 0; i < a.count; i++) { const q = pose(a.getX(i), a.getY(i), a.getZ(i), P); a.setXYZ(i, q[0], q[1], q[2]); }
   g.computeVertexNormals(); return g;
 }
-// collar + EM4100 tag, built in model space so they bend with the neck
+// collar + NFC tag, built in model space so they bend with the neck
 const COLLAR_GEO = new THREE.TorusGeometry(74, 9, 12, 48)
   .applyMatrix4(new THREE.Matrix4().makeRotationX(-0.64)).translate(0, 540, 330);
 const TAG_GEO = new THREE.CylinderGeometry(28, 28, 7, 28)
@@ -170,7 +170,7 @@ function rfidField() {
   const g = new THREE.Group();
   for (const [k, op] of [[1, .35], [1.6, .2], [2.3, .1]]) {
     const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({color: 0x8b5cf6, transparent: true, opacity: op, depthWrite: false}));
-    m.position.set(0, 0, GEO.rfidZ); m.scale.set(30 * k, 18 * k, 22 * k); g.add(m);
+    m.position.set(0, GEO.rfidY, GEO.rfidZ); m.scale.set(30 * k, 18 * k, 22 * k); g.add(m);
   }
   scene.add(g); return g;
 }
@@ -185,17 +185,17 @@ const G = GEO.G;
 const frames = [
  {t: 'Cat walks up', d: 'System asleep. The VL53L0X time-of-flight sensor above the window watches the area in front of the feeder.',
   oled: ['  zzz', 'sleeping'], make: () => [cat('stand', -360, 0)]},
- {t: 'Steps onto the platform: wake-up', d: 'VL53L0X sees the cat (green beam), the ESP32-S3 wakes up and the 10 kg cell starts weighing.',
+ {t: 'Steps onto the platform: wake-up', d: 'VL53L0X sees the cat within 400 mm (green beam), the Arduino Mega wakes up and the 10 kg cell starts weighing.',
   oled: ['Hello!', 'weighing...'], make: () => [cat('stand', -95, G), tofBeam(), arrow([150, GEO.platY, G + 120], [150, GEO.platY, G + 10], 0x34c27a)],
   hi: {platform_top: 0x34c27a}},
- {t: 'Head at the window: tag read + steady weight', d: 'The collar tag hangs in front of the RDM6300 antenna just under the sill (purple). All four paws are on the 340 mm platform, so the steady weight is valid: 4.2 kg.',
+ {t: 'Head at the window: tag read + steady weight', d: 'The PN532 under the front of the bowl shelf reads the 13.56 MHz collar tag (purple). All four paws are on the 340 mm platform, so the steady weight is valid: 4.2 kg.',
   oled: ['MILO', '4.20 kg  OK'], make: () => [cat('peek', -85, G), rfidField()], hi: {platform_top: 0x34c27a}},
  {t: 'Portion is dispensed', d: 'Kibble drops from the spout onto the high back side of the 15-degree tilted bowl and rolls to the front, until the 1 kg cell reads the portion.',
   oled: ['Serving', '18 g  [####  ]'], make: () => [cat('peek', -85, G), falling(), kibble(6, GEO.outY - 12, 12), kibble(14, 46, 22)],
   hi: {auger_screw: 0x3b82f6, bowl_plate: 0xf3c64a}},
  {t: 'Cat eats through the 150 x 175 window', d: 'Window z 60-235 mm (sill 19 mm above the platform). Checked pose: head and neck clear every edge by 9.8 mm or more, nose in the kibble 25 mm behind the face.',
   oled: ['MILO', 'eating...'], make: () => [cat('eat', -85, G), kibble(24, 46, 26)]},
- {t: 'Cat leaves: bowl weighed + log', d: 'Leftovers weighed (3 g), so the cat ate 15 g. Session saved to flash and logged over Wi-Fi with an NTP timestamp; tomorrow\'s amount is adjusted.',
+ {t: 'Cat leaves: bowl weighed + log', d: 'Leftovers weighed (3 g), so the cat ate 15 g. The Mega sends the result to the ESP32, which logs it with an NTP timestamp on the web page.',
   oled: ['Ate 15 g', 'saved  WiFi'], make: () => [cat('stand', -620, 0, true), kibble(5, 42, 18)],
   hi: {bowl_plate: 0xf3c64a}},
 ];
@@ -207,7 +207,7 @@ frames.forEach((f, i) => {
   const x = col * PW, yTop = row * PH, yGL = H - yTop - PH3;
   const objs = f.make();
   for (const [n, m] of Object.entries(M)) m.emissive = new THREE.Color(0x000000);
-  for (const [n, c] of Object.entries(f.hi || {})) { M[n].emissive = new THREE.Color(c); M[n].emissiveIntensity = .45; }
+  for (const [n, c] of Object.entries(f.hi || {})) for (const k of Object.keys(M)) if (k === n || k.startsWith(n + '_')) { M[k].emissive = new THREE.Color(c); M[k].emissiveIntensity = .45; }
   const cam = new THREE.OrthographicCamera(-HALF * PW / PH3, HALF * PW / PH3, HALF, -HALF, 1, 6000);
   cam.up.set(0, 0, 1); cam.position.set(C.x + 1400, C.y - 260, C.z + 330); cam.lookAt(C);
   r.setViewport(x, yGL, PW, PH3); r.setScissor(x, yGL, PW, PH3);
