@@ -69,7 +69,7 @@ FOOD BOX (instead of a hopper)
 
 The Arduino Mega needs no printed part: its standoffs are built into cabinet_lower.
 
-CONTROLLER PCB (output/pcb_v9, 145 x 60 mm) - no printed part either: cabinet_lower has 4 standoffs for it
+CONTROLLER PCB (output/pcb_v9, 153 x 56 mm) - no printed part either: cabinet_lower has 4 standoffs for it
 behind the Mega, same height as the Mega's. The ESP32 and the A4988 plug into the PCB (the old ESP32 tray
 and clips are gone).
   - Screws: 4 x M3 x 8 (self-tapping into the printed standoffs, like the Mega). Do not overtighten.

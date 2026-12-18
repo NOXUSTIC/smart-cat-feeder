@@ -79,7 +79,7 @@ Delivery is extra.
 
 - **GX16-5 aviation connector pair**: the plug-in connector for the platform load cell. It's optional: you can wire the cell straight through the hole instead. Available from electronics markets, for example Patuatuli or Stadium Market.
 - **A lighter collar tag (optional)**: a 25 mm NTAG213/215 **coin** tag, waterproof epoxy or PVC, from Daraz or a local NFC seller. It is smaller and lighter on a cat's collar than the 44 mm key tag. Any 13.56 MHz ISO 14443A tag works. 125 kHz (EM4100) tags do **not**.
-- **The controller PCB itself (145 × 60 mm, single-sided)**: etch it at home from the toner-transfer PDF in `output/pcb_v9/`, or send the Gerbers to a local PCB shop. For home etching you need a single-sided copper-clad board of at least 150 × 65 mm, ferric chloride and a 1 mm drill.
+- **The controller PCB itself (153 × 56 mm, single-sided)**: etch it at home from the toner-transfer PDF in `output/pcb_v9/`, or send the Gerbers to a local PCB shop. For home etching you need a single-sided copper-clad board of at least 153 × 56 mm (one 160 × 100 mm board is plenty), ferric chloride and a 1 mm drill.
 - **Hookup wire and heat-shrink** for the 12 V and motor wiring (22 AWG is fine).
 
 ## Before you order, check these

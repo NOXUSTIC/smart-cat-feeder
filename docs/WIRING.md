@@ -3,7 +3,7 @@
 The **Mega** runs the feeder on its own: sensors, NFC reader, auger, bowl and OLED. It keeps working if WiFi is down.
 The **ESP32** is the WiFi side: web page, event log, clock. It talks to the Mega over one serial link.
 
-Almost everything connects through the **controller PCB** (`output/pcb_v9`, 145 × 60 mm): the ESP32
+Almost everything connects through the **controller PCB** (`output/pcb_v9`, 153 × 56 mm): the ESP32
 and the A4988 plug into female headers on it, power comes in on screw terminals along its top edge, and every sensor
 and Mega cable plugs into the one row of male headers along its bottom edge. The tables below give the board connector
 for each wire.

@@ -85,7 +85,7 @@ More in [`docs/images/`](docs/images/): wiring diagram, platform assembly steps,
   floor into the auger-tube riser. 4x M3 x 10 + washers + nuts; PP can't be glued. `HOPPER = "printed"` in
   `cat_feeder.py` brings back the old printed hopper.
 - **NFC:** the PN532 lies flat under the front of the bowl shelf, antenna up, in `nfc_holder` + `nfc_clips`.
-- **Electronics:** the Mega sits on 6 printed standoffs; the controller PCB (145 x 60 mm, ESP32 and A4988 on
+- **Electronics:** the Mega sits on 6 printed standoffs; the controller PCB (153 x 56 mm, ESP32 and A4988 on
   female headers) on 4, screw terminals toward the back wall, ESP32 USB at a slot in the left wall. The three
   MP1584EN modules stick to the floor with foam tape.
 - **Space for new parts:** vertical M3 rails (pilots every 10 mm) on both inner side walls; `expansion_plate`
