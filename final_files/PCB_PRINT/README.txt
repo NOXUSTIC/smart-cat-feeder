@@ -18,7 +18,16 @@ bottom layer ... .pdf
 top silkscreen ... .pdf
     Part outlines and labels for the TOP side, NOT mirrored: it reads the right way on paper.
     Use it as a placement guide or a glued-on paper overlay. If you iron it on instead, the text
-    will come out backwards (mirror it in the printer settings for that). Optional.
+    will come out backwards - use the MIRRORED sheet below for that. Optional.
+
+top silkscreen 153x56 rev D MIRRORED.pdf
+    The same rev D silkscreen, mirrored, for ironing onto the TOP side (toner transfer).
+    Text reads backwards on paper and comes out the right way on the board.
+
+A4 copper + silkscreen mirrored 153x56 rev D (2 of each).pdf
+    ONE A4 page with everything for rev D: copper, mirrored silkscreen, then a spare of each
+    (4 boards is the most that fits on A4). Cut them apart before ironing. The 100 mm line at the
+    bottom checks the print scale.
 
 PRINTING (both sheets)
   - Laser printer (toner), glossy / photo paper.
