@@ -543,12 +543,6 @@ text("C1", 93.9, 17.0, 0.8)
 text("C2", 68.0, 25.2, 0.8)
 text("W1 = 0R link", 125.65, 32.3, 0.8)
 
-# ---- title block (top right, beside the power row)
-box(80.5, 4.6, 131.0, 13.0, SILK, 0.12)
-text("SMART CAT FEEDER v9  -  CONTROLLER BOARD  rev D", 105.75, 6.1, 0.9, bold=True)
-text("1 layer, copper bottom | 153 x 56 mm | M3 x 10 standoffs", 105.75, 7.8, 0.8)
-text("3 x MP1584EN fixed 5 V buck:  #1 OUT -> J9 (ESP32)", 105.75, 9.5, 0.8)
-text("#2 OUT -> MEGA 5V/GND (direct)   #3 OUT -> J3 (devices)", 105.75, 11.2, 0.8)
 
 
 out = os.path.join(OUT, "cat_feeder_v9.kicad_pcb")
