@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" alt="MeowTech logo" width="360"></p>
+
 # Smart Cat Feeding Station
 
 A cat feeder that recognises each cat by its NFC collar tag, weighs it on a platform scale, and serves a portion

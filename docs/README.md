@@ -16,6 +16,10 @@
 
 | Picture | Shows |
 |---|---|
+| `logo.png`, `logo.svg` | The project logo (MeowTech), PNG and scalable SVG |
+| `logo_bw.png`, `logo_bw.svg` | The same logo in black and white (printing, stickers, silkscreen) |
+| `logo_cartoon.png`, `logo_cartoon.svg` | Logo variant with a cartoon cat face (grey tabby) |
+| `logo_cartoon_bw.png`, `logo_cartoon_bw.svg` | The cartoon logo in black and white |
 | `whole_project.png` | The finished feeder |
 | `build_3d_materials.png`, `build_assembly_exploded.png` | Every part, coloured printed / bought, and the assembly order |
 | `wiring_diagram.png`, `electronics_bay_wiring.png`, `electronics_placement.png` | Wiring and where each module sits |

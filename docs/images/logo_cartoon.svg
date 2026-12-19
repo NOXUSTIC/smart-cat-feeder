@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="Arial Black, Arial, sans-serif">
+  <g transform="translate(600 330)">
+    <!-- hex nut badge -->
+    <polygon points="0,-200 230,-100 230,130 0,230 -230,130 -230,-100" fill="#1f2d3d"/>
+    <polygon points="0,-170 200,-83 200,113 0,200 -200,113 -200,-83" fill="#e8833a"/>
+    <circle cx="-170" cy="-55" r="10" fill="#1f2d3d"/><circle cx="170" cy="-55" r="10" fill="#1f2d3d"/>
+    <circle cx="-170" cy="95" r="10" fill="#1f2d3d"/><circle cx="170" cy="95" r="10" fill="#1f2d3d"/>
+    <!-- cartoon cat head: soft rounded ears, cream fur, tabby stripes -->
+    <path d="M-128 -60 C -150 -150 -140 -205 -118 -215 C -95 -200 -60 -150 -48 -112 Z" fill="#9aa3ad" stroke="#1f2d3d" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M128 -60 C 150 -150 140 -205 118 -215 C 95 -200 60 -150 48 -112 Z" fill="#9aa3ad" stroke="#1f2d3d" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M-118 -80 C -128 -140 -124 -175 -114 -185 C -98 -170 -80 -138 -72 -110 Z" fill="#f2b8a8"/>
+    <path d="M118 -80 C 128 -140 124 -175 114 -185 C 98 -170 80 -138 72 -110 Z" fill="#f2b8a8"/>
+    <ellipse cx="0" cy="10" rx="148" ry="130" fill="#9aa3ad" stroke="#1f2d3d" stroke-width="9"/>
+    <path d="M-22 -118 Q 0 -100 22 -118 M-40 -112 Q -30 -90 -18 -96 M40 -112 Q 30 -90 18 -96" fill="none" stroke="#5f6a75" stroke-width="8" stroke-linecap="round"/>
+    <path d="M-146 0 Q -125 -2 -112 8 M-146 30 Q -125 26 -114 34 M146 0 Q 125 -2 112 8 M146 30 Q 125 26 114 34" fill="none" stroke="#5f6a75" stroke-width="7" stroke-linecap="round"/>
+    <!-- muzzle -->
+    <ellipse cx="0" cy="62" rx="78" ry="54" fill="#f4ead8"/>
+    <!-- big eyes -->
+    <ellipse cx="-55" cy="-20" rx="38" ry="44" fill="#ffffff" stroke="#1f2d3d" stroke-width="7"/>
+    <ellipse cx="55" cy="-20" rx="38" ry="44" fill="#ffffff" stroke="#1f2d3d" stroke-width="7"/>
+    <ellipse cx="-47" cy="-12" rx="17" ry="22" fill="#2f8f5b"/><ellipse cx="63" cy="-12" rx="17" ry="22" fill="#2f8f5b"/>
+    <ellipse cx="-45" cy="-10" rx="9" ry="13" fill="#111"/><ellipse cx="65" cy="-10" rx="9" ry="13" fill="#111"/>
+    <circle cx="-40" cy="-20" r="5" fill="#fff"/><circle cx="70" cy="-20" r="5" fill="#fff"/>
+    <!-- nose and smile -->
+    <path d="M-16 38 Q 0 30 16 38 Q 8 54 0 56 Q -8 54 -16 38 Z" fill="#e06c75" stroke="#1f2d3d" stroke-width="4"/>
+    <path d="M0 56 L0 68 M0 68 Q -18 92 -40 76 M0 68 Q 18 92 40 76" fill="none" stroke="#1f2d3d" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-12 84 Q 0 104 12 84 Z" fill="#e06c75"/>
+    <!-- whiskers -->
+    <g stroke="#1f2d3d" stroke-width="5" stroke-linecap="round">
+      <line x1="-70" y1="58" x2="-175" y2="40"/><line x1="-70" y1="72" x2="-178" y2="76"/>
+      <line x1="70" y1="58" x2="175" y2="40"/><line x1="70" y1="72" x2="178" y2="76"/>
+    </g>
+    <!-- cheek blush -->
+    <ellipse cx="-95" cy="40" rx="18" ry="10" fill="#f2b8a8" opacity="0.8"/><ellipse cx="95" cy="40" rx="18" ry="10" fill="#f2b8a8" opacity="0.8"/>
+    <!-- bowl with kibble -->
+    <circle cx="-30" cy="150" r="11" fill="#8a4b22"/><circle cx="-4" cy="143" r="11" fill="#8a4b22"/><circle cx="22" cy="150" r="11" fill="#8a4b22"/>
+    <path d="M-72 156 L72 156 L54 190 L-54 190 Z" fill="#1f2d3d"/>
+  </g>
+  <text x="600" y="640" text-anchor="middle" font-size="104" font-weight="900" fill="#1f2d3d" letter-spacing="6">MEOWTECH</text>
+  <rect x="300" y="668" width="600" height="14" fill="#e8833a"/>
+  <text x="600" y="730" text-anchor="middle" font-size="34" font-weight="700" fill="#1f2d3d" letter-spacing="10">SMART CAT FEEDER WORKS</text>
+</svg>
