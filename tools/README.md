@@ -11,6 +11,7 @@ The picture scripts render with three.js in headless Chrome (`C:\Program Files\G
 | Script | What it makes |
 |---|---|
 | `pcb_v9.py` | The controller PCB (rev D, 153 x 56 mm, single layer) as a KiCad board: `output/pcb_v9/cat_feeder_v9.kicad_pcb`. Run with KiCad's Python: `"C:\Program Files\KiCad\10.0\bin\python.exe" tools\pcb_v9.py` |
+| `pcb_to_easyeda_std.py` | The same board as an EasyEDA Standard PCB file: `final_files/PCB_EASYEDA/cat_feeder_pcb_revD_EasyEDA_Std.json`. Run with KiCad's Python after `pcb_v9.py` |
 | `sch_v9.py` | The matching schematic, linked to the board. Run after `pcb_v9.py`, with KiCad's Python |
 | `render.py` | 6-view preview of the whole feeder: `output/preview.png` |
 | `build_views.py` | Labelled build pictures: `docs/images/build_3d_materials.png`, `build_assembly_exploded.png` |
