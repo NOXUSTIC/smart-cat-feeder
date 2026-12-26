@@ -4,6 +4,8 @@ __pycache__/
 output/_*.html
 *.rar
 firmware/esp32_slave/secrets.h
+# compiled firmware contains the WiFi password
+firmware/**/build/
 *.kicad_prl
 fp-info-cache
 *-backups/
