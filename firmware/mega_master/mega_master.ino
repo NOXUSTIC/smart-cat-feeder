@@ -2,9 +2,10 @@
   Smart Cat Feeder - Arduino Mega 2560 (MASTER)
   =============================================
   Runs the feeder on its own: wakes on the VL53L0X, reads the cat's NFC collar tag (PN532), weighs the
-  cat (10 kg cell), works out the portion, turns the auger until the bowl scale (1 kg cell) shows that many
-  grams, then measures how much the cat ate. Cat profiles and calibration live in EEPROM, so it works without
-  the ESP32. The ESP32 (slave) adds WiFi: a web page, the event log and the clock.
+  cat (10 kg cell) and saves the weight, looks up the grams per day for that weight, turns the auger until the
+  bowl scale (1 kg cell) shows a third of it, then measures how much the cat ate. A tag it has never seen is
+  added by itself once the cat has been weighed. Cats, today's meals and calibration live in EEPROM, so it works
+  without the ESP32. The ESP32 (slave) adds WiFi: a web page, the daily log and the clock.
 
   Pins: see docs/WIRING.md.  Board: "Arduino Mega or Mega 2560".
   Libraries: VL53L0X by Pololu, Adafruit PN532, Adafruit SSD1306 + Adafruit GFX (all in the Library Manager).
@@ -13,7 +14,7 @@
   Every message the Mega sends is one JSON object per line, e.g. {"t":"fed","tag":"04A1B2C3D4E580",...}.
   Commands are plain text lines, accepted from the ESP32 and from the USB serial monitor (115200):
     PING | STATUS | CATS | FEED <g> | TARE BOWL | TARE PLAT | CAL BOWL <g> | CAL PLAT <g>
-    SETCAT <tag> <name> <g_per_kg_x10> <max_daily_g> <min_gap_min> | DELCAT <tag> | DAY <day> <sec_of_day>
+    SETCAT <tag> <name> <overweight_above_kg_x10> | DELCAT <tag> | DAY <day> <sec_of_day> | NET <address>
 
   Feeding amounts are guidelines only, not veterinary advice: set each cat's numbers with your vet.
 */
@@ -46,8 +47,18 @@ const float BOWL_TOL_G = 1.5;            // stop when within this of the target
 const uint8_t MAX_CHUNKS = 80;           // half turns per meal before giving up
 const uint8_t NO_GAIN_CHUNKS = 4;        // half turns with no weight gain = jam or empty food box
 const uint8_t MAX_JAMS = 3;
-const float CAT_MIN_KG = 1.5, CAT_MAX_KG = 12.0;
-const float PORTION_MAX_G = 40.0;        // hard cap per meal, whatever the profile says
+const float CAT_MIN_KG = 0.8, CAT_MAX_KG = 12.0;
+const float PORTION_MAX_G = 40.0;        // hard cap per serving, also for "Feed now"
+
+// ------------------------------------------------------------------ feeding plan
+const uint8_t TABLE_N = 6;                                        // grams per day for a 1, 2 ... 6 kg cat
+const float DAILY_G[TABLE_N] = {13, 21, 29, 36, 42, 48};          // in between is interpolated
+const uint8_t OVER_KG10 = 60;            // heavier than this (kg x10) = overweight; can be set per cat
+const float AVG_DAILY_G = 36;            // an overweight cat gets the amount of an average (4 kg) cat
+const uint8_t MEALS = 3;
+const uint8_t MEAL_HOUR[MEALS] = {7, 13, 19};   // each meal can be collected from this hour until midnight
+const uint32_t MEAL_GAP_MS = 2UL * 3600000UL;   // at least this long between two meals (a missed one is caught up)
+const uint32_t NOCLOCK_GAP_MS = 5UL * 3600000UL;   // the same while the clock isn't known (no WiFi)
 
 // ------------------------------------------------------------------ HX711 (bit-banged, channel A, gain 128)
 struct Hx711 {
@@ -82,25 +93,39 @@ Hx711 plat = {PIN_HX_PLAT_DT, PIN_HX_PLAT_SCK, 0, 21.0};    // default scales: C
 Hx711 bowl = {PIN_HX_BOWL_DT, PIN_HX_BOWL_SCK, 0, 420.0};
 
 // ------------------------------------------------------------------ EEPROM: calibration + cat profiles
-const uint16_t EE_MAGIC = 0xCAF9;     // changed with the NFC tag format: old EEPROM data is reset
+const uint16_t EE_MAGIC = 0xCAFA;     // changed with the cat format: old cats are dropped, the calibration is kept
+const uint16_t EE_MAGIC_OLD = 0xCAF9;
 const uint8_t MAX_CATS = 8;
 struct Cat {
   char tag[15];          // NFC UID in hex: 8 chars (4-byte UID) or 14 (7-byte, NTAG), "" = empty slot
   char name[13];
-  uint8_t gPerKg10;      // grams of food per kg of cat per meal, x10 (40 = 4.0 g/kg)
-  uint16_t maxDailyG;    // daily cap
-  uint16_t minGapMin;    // minimum minutes between meals
-  uint16_t lastKg10;     // last good weight, kg x10 (used if the cat isn't fully on the platform)
+  uint8_t overKg10;      // overweight above this, kg x10
+  uint8_t mealsToday;    // meals served today
+  uint16_t fedToday10;   // grams served today, x10
+  uint16_t lastKg10;     // last good weight, kg x10 (used if the cat won't stand still)
 };
 struct Store {
   uint16_t magic;
   float platScale, bowlScale;
   long platOffset, bowlOffset;
+  long day;              // the day that mealsToday / fedToday10 belong to
   Cat cats[MAX_CATS];
 } store;
 
-struct CatRun { float fedTodayG; uint32_t lastFeedMs; bool everFed; };
+struct CatRun { uint32_t lastFeedMs; bool everFed; };
 CatRun runs[MAX_CATS];
+
+float dailyForKg(float kg) {             // grams per day from the table
+  if (kg <= 1) return DAILY_G[0];
+  if (kg >= TABLE_N) return DAILY_G[TABLE_N - 1];
+  uint8_t i = (uint8_t)kg;               // 1..5
+  return DAILY_G[i - 1] + (DAILY_G[i] - DAILY_G[i - 1]) * (kg - i);
+}
+bool overweight(const Cat &c) { return c.lastKg10 > c.overKg10; }
+float dailyFor(const Cat &c) {
+  if (!c.lastKg10) return 0;
+  return overweight(c) ? AVG_DAILY_G : dailyForKg(c.lastKg10 / 10.0);
+}
 
 void saveStore() {
   store.platScale = plat.scale; store.bowlScale = bowl.scale;
@@ -110,6 +135,7 @@ void saveStore() {
 void loadStore() {
   EEPROM.get(0, store);
   if (store.magic != EE_MAGIC) {
+    if (store.magic == EE_MAGIC_OLD) { plat.scale = store.platScale; bowl.scale = store.bowlScale; }
     memset(&store, 0, sizeof(store));
     store.magic = EE_MAGIC;
     store.platScale = plat.scale; store.bowlScale = bowl.scale;
@@ -124,14 +150,28 @@ int findCat(const char *tag) {
 
 // ------------------------------------------------------------------ clock (day number from the ESP32)
 long dayBase = -1; uint32_t secBase = 0, clockSetMs = 0;
+bool fedNoClock = false;                 // served something before the clock was known
 long today() {
-  if (dayBase < 0) return (long)(millis() / 86400000UL);      // no clock yet: days since power-on
+  if (dayBase < 0) return store.day;     // no clock yet: still the day saved in EEPROM
   return dayBase + (long)((secBase + (millis() - clockSetMs) / 1000UL) / 86400UL);
 }
-long lastDay = -1;
+int hourNow() {                          // 0..23, or -1 without a clock
+  if (dayBase < 0) return -1;
+  return (int)(((secBase + (millis() - clockSetMs) / 1000UL) % 86400UL) / 3600UL);
+}
+uint32_t noClockDayMs = 0;
 void rollDay() {
   long d = today();
-  if (d != lastDay) { lastDay = d; for (uint8_t i = 0; i < MAX_CATS; i++) runs[i].fedTodayG = 0; }
+  bool newDay = d != store.day;
+  if (dayBase < 0) {                     // never had a clock: a "day" is 24 h of running
+    if (millis() - noClockDayMs < 86400000UL) return;
+    noClockDayMs = millis(); newDay = true;
+  }
+  if (!newDay) { if (dayBase >= 0) fedNoClock = false; return; }
+  if (!fedNoClock || dayBase < 0) for (uint8_t i = 0; i < MAX_CATS; i++) { store.cats[i].mealsToday = 0; store.cats[i].fedToday10 = 0; }
+  fedNoClock = false;                    // what was served just before the clock came counts for today
+  store.day = d;
+  saveStore();
 }
 
 // ------------------------------------------------------------------ outputs: JSON lines + OLED
@@ -308,7 +348,9 @@ bool nfcSetGain() {
 }
 
 // Weigh the cat: wait for 10 readings in a row within +-60 g, up to 8 s.
+bool weighStable = false;
 float weighCat() {
+  weighStable = false;
   float win[10]; uint8_t n = 0; uint32_t t0 = millis(); float last = NAN;
   while (millis() - t0 < 8000) {
     float g = plat.grams(2);
@@ -318,7 +360,7 @@ float weighCat() {
     if (n >= 10) {
       float lo = win[0], hi = win[0], s = 0;
       for (uint8_t i = 0; i < 10; i++) { lo = min(lo, win[i]); hi = max(hi, win[i]); s += win[i]; }
-      if (hi - lo < 120) return s / 10.0;
+      if (hi - lo < 120) { weighStable = true; return s / 10.0; }
     }
     pollCommands();
     uiTick();
@@ -343,7 +385,9 @@ void stepperOff() { digitalWrite(PIN_EN, HIGH); }
 
 // Turn the auger in half turns until the bowl has `grams` more food. Returns grams added; sets result.
 const char *dispenseResult = "ok";
+bool dispenseTurned = false;                               // the auger did turn
 float dispense(float grams) {
+  dispenseTurned = false;
   float start = bowl.grams(8), lastG = start;
   if (isnan(start)) { dispenseResult = "bowl_scale_error"; return 0; }
   float target = start + grams;
@@ -352,7 +396,7 @@ float dispense(float grams) {
   uiProg = 0; uiDraw();
   for (uint8_t chunk = 0; ; chunk++) {
     if (chunk >= MAX_CHUNKS) { dispenseResult = "timeout"; break; }
-    stepperRun(STEPS_PER_REV / 2, true);
+    stepperRun(STEPS_PER_REV / 2, true); dispenseTurned = true;
     delay(350);                                            // let the kibble settle
     float now = bowl.grams(8);
     if (isnan(now)) { dispenseResult = "bowl_scale_error"; break; }
@@ -390,7 +434,7 @@ void sendStatus() {
   float bg = bowl.grams(2);
   if (!isnan(bg)) lastBowlG = bg;
   kn(F("bowl_g"), bg, 1);
-  kn(F("day"), today(), 0);
+  kn(F("day"), today(), 0); kv(F("clock"), dayBase < 0 ? "no" : "yes");
   kv(F("tof"), haveTof ? "ok" : "missing");
   kv(F("oled"), haveOled ? "ok" : "missing");
   kv(F("nfc"), haveNfc ? "ok" : "missing");
@@ -398,21 +442,25 @@ void sendStatus() {
   if (state == IDLE) idleScreen(false);
 }
 
-// Sleeping cat with today's total and what is left in the bowl. force = switch to it; else refresh only.
-
+// Sleeping cat with today's total; the bottom line swaps between the bowl and the web page's address.
+// force = switch to it; else refresh only.
+char netText[22] = "";
+bool idleSwap = false;
 void idleScreen(bool force) {
   if (!force && uiMood != M_SLEEP) return;
   float fed = 0;
-  for (uint8_t i = 0; i < MAX_CATS; i++) fed += runs[i].fedTodayG;
+  for (uint8_t i = 0; i < MAX_CATS; i++) fed += store.cats[i].fedToday10 / 10.0;
   char l2[22], l3[24], a[8], b[8];
   dtostrf(fed, 1, 0, a); dtostrf(max(0.0f, lastBowlG), 1, 0, b);
   snprintf(l2, sizeof l2, "Fed %s g", a);
-  snprintf(l3, sizeof l3, "Bowl: %s g", b);
+  idleSwap = !idleSwap;
+  if (idleSwap && netText[0]) snprintf(l3, sizeof l3, "%s", netText);
+  else snprintf(l3, sizeof l3, "Bowl: %s g", b);
   screen(M_SLEEP, "Ready", l2, l3);
 }
 
 void sendCats() {
-  ev(F("cats")); out(F(",\"cats\":["));
+  ev(F("cats")); kn(F("day"), today(), 0); kv(F("clock"), dayBase < 0 ? "no" : "yes"); out(F(",\"cats\":["));
   bool first = true;
   for (uint8_t i = 0; i < MAX_CATS; i++) {
     Cat &c = store.cats[i];
@@ -421,11 +469,12 @@ void sendCats() {
     first = false;
     out(F("{\"tag\":\"")); out(c.tag); out(F("\""));
     kv(F("name"), c.name);
-    kn(F("g_per_kg"), c.gPerKg10 / 10.0, 1);
-    kn(F("max_daily_g"), c.maxDailyG, 0);
-    kn(F("min_gap_min"), c.minGapMin, 0);
-    kn(F("last_kg"), c.lastKg10 / 10.0, 1);
-    kn(F("fed_today_g"), runs[i].fedTodayG, 0);
+    kn(F("kg"), c.lastKg10 / 10.0, 1);
+    kn(F("over_kg"), c.overKg10 / 10.0, 1);
+    kv(F("overweight"), overweight(c) ? "yes" : "no");
+    kn(F("daily_g"), dailyFor(c), 1);
+    kn(F("meals"), c.mealsToday, 0);
+    kn(F("fed_g"), c.fedToday10 / 10.0, 1);
     out(F("}"));
   }
   out(F("]}")); endl();
@@ -435,40 +484,74 @@ void reply(bool ok, const char *msg) {
   ev(F("reply")); kv(F("ok"), ok ? "yes" : "no"); kv(F("msg"), msg); out(F("}")); endl();
 }
 
-// Begin a session for a known cat: weigh, decide, dispense.
-void serveCat(int i) {
+// A tag was touched: weigh the cat, save the weight, then serve a third of its daily food if a meal is due.
+// i = -1 for a tag that isn't saved yet: it is added once there is a real weight. False = not weighed, try again.
+bool serveCat(int i, const char *tag) {
+  rollDay();
+  bool isNew = i < 0;
+  screen(M_LOOK, isNew ? "Hello!" : store.cats[i].name, "Weighing...", "Stand still, please");
+  float kg = weighCat() / 1000.0;
+  bool inRange = !isnan(kg) && kg >= CAT_MIN_KG && kg <= CAT_MAX_KG;
+  if (isNew) {
+    const char *why = NULL;
+    if (!inRange || !weighStable) why = "not_weighed";
+    else for (uint8_t k = 0; k < MAX_CATS; k++) if (!store.cats[k].tag[0]) { i = k; break; }
+    if (!why && i < 0) why = "memory_full";
+    if (why) {
+      screen(M_HUH, "Who?", "New friend!", i < 0 && inRange && weighStable ? "Memory is full" : "Step on the scale");
+      ev(F("unknown_tag")); kv(F("tag"), tag); kv(F("why"), why); out(F("}")); endl();
+      return false;
+    }
+    Cat &n = store.cats[i];
+    memset(&n, 0, sizeof(Cat)); runs[i] = CatRun{0, false};
+    strncpy(n.tag, tag, 14);
+    snprintf(n.name, sizeof n.name, "Cat_%s", tag + strlen(tag) - 4);   // rename it on the web page
+    n.overKg10 = OVER_KG10;
+  }
+  curCat = i;
   Cat &c = store.cats[i];
   CatRun &r = runs[i];
-  rollDay();
-  screen(M_LOOK, c.name, "Weighing...", "Step on the scale");
-  float g = weighCat();
-  float kg = g / 1000.0;
-  bool weighed = !isnan(kg) && kg >= CAT_MIN_KG && kg <= CAT_MAX_KG;
+  // a moving cat gives a poor number: then keep the last good weight if there is one
+  bool weighed = inRange && (weighStable || !c.lastKg10);
   if (weighed) { c.lastKg10 = (uint16_t)(kg * 10 + 0.5); saveStore(); }
   else kg = c.lastKg10 / 10.0;
+  if (isNew) { ev(F("new_cat")); kv(F("tag"), c.tag); kv(F("name"), c.name); kn(F("cat_kg"), kg, 2); out(F("}")); endl(); }
+  sendCats();                                             // the web page shows the weight straight away
 
-  float portion = kg * c.gPerKg10 / 10.0;
-  float left = c.maxDailyG - r.fedTodayG;
-  bool tooSoon = r.everFed && (millis() - r.lastFeedMs) < (uint32_t)c.minGapMin * 60000UL;
-  portion = min(portion, min(left, PORTION_MAX_G));
-  if (kg <= 0) portion = 0;
+  uint8_t due = MEALS;                                    // meals released so far today
+  int h = hourNow();
+  if (h >= 0) { due = 0; for (uint8_t k = 0; k < MEALS; k++) if (h >= MEAL_HOUR[k]) due++; }
+  float daily = dailyFor(c), fed = c.fedToday10 / 10.0;
+  // what is left of today's food, shared over the meals that are left: corrects a serving that ran over
+  float portion = c.mealsToday < MEALS ? min((daily - fed) / (MEALS - c.mealsToday), PORTION_MAX_G) : 0;
+  const char *why = NULL;
+  if (!c.lastKg10) why = "not_weighed";
+  else if (c.mealsToday >= MEALS || portion < 2) why = "daily_limit";
+  else if (c.mealsToday >= due || (r.everFed && millis() - r.lastFeedMs < (h < 0 ? NOCLOCK_GAP_MS : MEAL_GAP_MS))) why = "too_soon";
 
-  char l2[22], l3[22];
+  char l2[22], l3[24];
   dtostrf(kg, 3, 1, l2); strcat(l2, weighed ? " kg" : " kg (last)");
-  if (tooSoon || portion < 2) {
-    snprintf(l3, sizeof l3, "%s", tooSoon ? "Not yet, come back!" : "All done for today");
+  if (why) {
+    if (!strcmp(why, "too_soon") && h >= 0 && c.mealsToday >= due) snprintf(l3, sizeof l3, "Next meal at %d:00", MEAL_HOUR[due]);
+    else snprintf(l3, sizeof l3, "%s", why[0] == 't' ? "Not yet, come back!" : why[0] == 'n' ? "Step on the scale" : "All done for today");
     screen(M_SAD, c.name, l2, l3);
     ev(F("skip")); kv(F("tag"), c.tag); kv(F("name"), c.name); kn(F("cat_kg"), kg, 2);
-    kv(F("weighed"), weighed ? "yes" : "no"); kv(F("why"), tooSoon ? "too_soon" : "daily_limit");
-    kn(F("fed_today_g"), r.fedTodayG, 0); out(F("}")); endl();
+    kv(F("weighed"), weighed ? "yes" : "no"); kv(F("why"), why);
+    kn(F("fed_today_g"), fed, 0); out(F("}")); endl();
     dispensedG = 0; bowlAfter = bowl.grams(8);
-    return;
+    return true;
   }
   char pg[8]; dtostrf(portion, 2, 0, pg);
   snprintf(l2, sizeof l2, "Serving %s g", pg);
   screen(M_EAT, c.name, l2);
   dispensedG = dispense(portion);
-  r.fedTodayG += dispensedG; r.lastFeedMs = millis(); r.everFed = true;
+  // an empty food box or a jam that gave nothing is not a meal: the cat can try again
+  if (dispensedG >= 1 || (dispenseTurned && strcmp(dispenseResult, "no_food_or_jam"))) {
+    r.lastFeedMs = millis(); r.everFed = true;
+    c.mealsToday++; c.fedToday10 += (uint16_t)(dispensedG * 10 + 0.5);
+    if (dayBase < 0) fedNoClock = true;
+    saveStore();
+  }
   bowlAfter = bowl.grams(8);
   dtostrf(dispensedG, 2, 0, pg);
   bool okFed = !strcmp(dispenseResult, "ok");
@@ -476,7 +559,10 @@ void serveCat(int i) {
   screen(okFed ? M_LOVE : M_SAD, c.name, l2, okFed ? "Bon appetit!" : "Check the food box!");
   ev(F("fed")); kv(F("tag"), c.tag); kv(F("name"), c.name); kn(F("cat_kg"), kg, 2);
   kv(F("weighed"), weighed ? "yes" : "no"); kn(F("target_g"), portion, 1); kn(F("served_g"), dispensedG, 1);
-  kv(F("result"), dispenseResult); kn(F("fed_today_g"), r.fedTodayG, 0); out(F("}")); endl();
+  kv(F("result"), dispenseResult); kn(F("meal"), c.mealsToday, 0);
+  kn(F("fed_today_g"), c.fedToday10 / 10.0, 0); out(F("}")); endl();
+  sendCats();
+  return true;
 }
 
 void endSession() {
@@ -500,15 +586,16 @@ void handleCommand(char *line) {
   char *cmd = strtok(line, " ");
   if (!cmd) return;
   for (char *p = cmd; *p; p++) *p = toupper(*p);
-  char *a1 = strtok(NULL, " "), *a2 = strtok(NULL, " "), *a3 = strtok(NULL, " "),
-       *a4 = strtok(NULL, " "), *a5 = strtok(NULL, " ");
+  char *a1 = strtok(NULL, " "), *a2 = strtok(NULL, " "), *a3 = strtok(NULL, " ");
   if (!strcmp(cmd, "PING")) { ev(F("pong")); out(F("}")); endl(); }
   else if (!strcmp(cmd, "STATUS")) sendStatus();
   else if (!strcmp(cmd, "CATS")) sendCats();
   else if (!strcmp(cmd, "DAY") && a1 && a2) {
+    bool first = dayBase < 0;
     dayBase = atol(a1); secBase = strtoul(a2, NULL, 10); clockSetMs = millis(); rollDay();
-    reply(true, "clock set");
+    if (first) reply(true, "clock set");
   }
+  else if (!strcmp(cmd, "NET")) { strncpy(netText, a1 ? a1 : "", sizeof netText - 1); }
   else if (!strcmp(cmd, "FEED") && a1) {
     if (state != IDLE) { reply(false, "busy"); return; }
     float g = constrain(atof(a1), 1, PORTION_MAX_G);
@@ -534,7 +621,7 @@ void handleCommand(char *line) {
     saveStore();
     reply(true, bowlSide ? "bowl calibrated" : "platform calibrated");
   }
-  else if (!strcmp(cmd, "SETCAT") && a1 && a2 && a3 && a4 && a5) {
+  else if (!strcmp(cmd, "SETCAT") && a1 && a2 && a3) {
     size_t tl = strlen(a1);
     bool hex = true;
     for (char *p = a1; *p; p++) { *p = toupper(*p); if (!isxdigit(*p)) hex = false; }
@@ -547,10 +634,8 @@ void handleCommand(char *line) {
     strncpy(c.tag, a1, 14); c.tag[14] = 0;
     strncpy(c.name, a2, 12); c.name[12] = 0;
     for (char *p = c.name; *p; p++) if (!isalnum(*p) && *p != '-') *p = '_';   // keeps the JSON valid
-    c.gPerKg10 = constrain(atoi(a3), 5, 200);
-    c.maxDailyG = constrain(atoi(a4), 5, 400);
-    c.minGapMin = constrain(atoi(a5), 0, 1440);
-    if (isNew) { c.lastKg10 = 0; runs[i] = CatRun{0, 0, false}; }
+    c.overKg10 = constrain(atoi(a3), 20, 120);
+    if (isNew) { c.lastKg10 = 0; c.mealsToday = 0; c.fedToday10 = 0; runs[i] = CatRun{0, false}; }
     saveStore();
     reply(true, "cat saved");
     sendCats();
@@ -559,7 +644,8 @@ void handleCommand(char *line) {
     for (char *p = a1; *p; p++) *p = toupper(*p);
     int i = findCat(a1);
     if (i < 0) { reply(false, "no such tag"); return; }
-    memset(&store.cats[i], 0, sizeof(Cat)); runs[i] = CatRun{0, 0, false};
+    if (i == curCat) { reply(false, "busy: this cat is at the feeder"); return; }
+    memset(&store.cats[i], 0, sizeof(Cat)); runs[i] = CatRun{0, false};
     saveStore();
     reply(true, "cat deleted");
     sendCats();
@@ -602,6 +688,7 @@ void setup() {
   // tare both scales at power-on: keep the platform and the bowl empty while it starts
   plat.tare(); bowl.tare();                      // fresh zero each boot; the calibration scale comes from EEPROM
   rollDay();
+  endl();                                        // ends a line that a restart cut short
   ev(F("boot")); kv(F("tof"), haveTof ? "ok" : "missing"); kv(F("oled"), haveOled ? "ok" : "missing");
   kv(F("nfc"), haveNfc ? "ok" : "missing"); kv(F("nfc_gain"), nfcGain ? "set" : "default");
   out(F("}")); endl();
@@ -636,19 +723,13 @@ void loop() {
       char tag[15];
       if (readTag(tag)) {
         strcpy(curTag, tag);
-        int i = findCat(tag);
-        if (i < 0) {
-          screen(M_HUH, "Who?", "New friend!", tag);
-          ev(F("unknown_tag")); kv(F("tag"), tag); out(F("}")); endl();
-          delay(3000);
-          setState(EATING);                // wait for it to leave before waking again
-          awayMs = 0;
-          break;
+        if (serveCat(findCat(tag), curTag)) { setState(EATING); awayMs = 0; }
+        else {                             // new tag but no cat on the platform: keep listening
+          uint32_t t0 = millis();
+          while (millis() - t0 < 2500) { pollCommands(); uiTick(); }
+          screen(M_LOOK, "Hello!", "Hop on the", "platform + touch tag");
+          setState(WAIT_TAG);
         }
-        curCat = i;
-        serveCat(i);
-        setState(EATING);
-        awayMs = 0;
       } else if (now - stateMs > TAG_WAIT_MS) {
         if (distMm > LEAVE_MM) { idleScreen(true); setState(IDLE); }
         else stateMs = now - TAG_WAIT_MS / 2;   // still there, no tag: keep listening a bit longer
