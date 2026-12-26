@@ -8,9 +8,6 @@
 #define WEB_USER      "admin"
 #define WEB_PASS      "change-me"
 
-// If your WiFi can't be reached, the ESP32 starts its own network "CatFeeder" with this password (8+ chars).
-#define AP_PASS       "catfeeder"
-
 // Your time zone (POSIX TZ string), used for "fed today" totals that reset at local midnight.
 //   UTC: "UTC0"   Bangladesh: "<+06>-6"   India: "IST-5:30"   UK: "GMT0BST,M3.5.0/1,M10.5.0"
 //   US Eastern: "EST5EDT,M3.2.0,M11.1.0"
