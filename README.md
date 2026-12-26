@@ -2,8 +2,8 @@
 
 # Smart Cat Feeding Station
 
-A cat feeder that recognises each cat by its NFC collar tag, weighs it on a platform scale, and serves a portion
-based on its weight. The food comes from a 1 L food box on the roof, an auger moves it into a bowl that sits on
+A cat feeder that recognises each cat by its NFC collar tag, weighs it on a platform scale, and serves a third
+of the food it needs per day for that weight, three times a day. The food comes from a 1 L food box on the roof, an auger moves it into a bowl that sits on
 its own scale, so the feeder also knows how much the cat ate.
 
 ![The whole feeder](docs/images/whole_project.png)
@@ -36,7 +36,8 @@ SmartCatFeeder/
 │   └── README.txt               index: where everything else is
 ├── firmware/
 │   ├── mega_master/             Arduino Mega 2560 sketch (runs the feeder)
-│   └── esp32_slave/             ESP32 sketch (WiFi web page, log, clock)
+│   ├── esp32_slave/             ESP32 sketch (WiFi web page, daily log, clock)
+│   └── tests/                   small test sketches (motor)
 ├── docs/                        wiring guide, parts list, CSE360 report, build guide, images, invoice (see docs/README.md)
 ├── cat_feeder.py                the parametric 3D model (CadQuery). Every dimension is a parameter
 ├── tools/                       PCB/schematic generators, picture renderers, checks (see tools/README.md)
@@ -53,8 +54,8 @@ them as modelled); if you rebuild the model, re-orient the changed parts into it
 
 ## How it works
 
-- **Arduino Mega 2560** (master) runs the feeder. **ESP32 DevKit V1** (slave) serves a WiFi web page, keeps the log
-  and the clock. They talk over serial (5 V to 3.3 V divider on the Mega's TX).
+- **Arduino Mega 2560** (master) runs the feeder. **ESP32 DevKit V1** (slave) serves a WiFi web page, saves the daily
+  food log in flash and keeps the clock. They talk over serial (5 V to 3.3 V divider on the Mega's TX).
 - **VL53L0X** distance sensor above the cat window wakes the feeder when a cat comes.
 - **PN532** NFC reader under the bowl shelf reads the 13.56 MHz collar tag (NTAG / MIFARE).
 - **10 kg load cell + HX711** under the platform weighs the cat; **1 kg load cell + HX711** under the bowl weighs
@@ -108,9 +109,12 @@ More in [`docs/images/`](docs/images/), each one listed in [`docs/README.md`](do
 
 ## Firmware
 
-- `firmware/mega_master/`: Arduino Mega sketch. Libraries: VL53L0X (Pololu), Adafruit SSD1306, Adafruit GFX.
+- `firmware/mega_master/`: Arduino Mega sketch. Libraries: VL53L0X (Pololu), Adafruit PN532, Adafruit SSD1306,
+  Adafruit GFX. The feeding table, meal times and overweight amount are constants under "feeding plan".
 - `firmware/esp32_slave/`: ESP32 sketch (board "ESP32 Dev Module", esp32 core 3.x). Copy `secrets.example.h`
-  to `secrets.h` and put your WiFi details in it. `secrets.h` is git-ignored: never commit it.
+  to `secrets.h` and put your WiFi details in it. `secrets.h` is git-ignored: never commit it, or the `build/` folder,
+  which contains the password too.
+- `firmware/tests/motor_test/`: turns only the motor, to check its wiring and current.
 - [`docs/WIRING.md`](docs/WIRING.md): pin map, power, the serial-link divider, A4988 current setting, calibration
   and adding cats.
 

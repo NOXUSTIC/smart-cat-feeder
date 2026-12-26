@@ -19,6 +19,8 @@ The picture scripts render with three.js in headless Chrome (`C:\Program Files\G
 | `hero.py` | One angled picture of the cat eating: `output/hero_angled.png` |
 | `electronics_map.py` | Where each electronic part goes: `docs/images/electronics_placement.png` |
 | `overload_stop_view.py` | Close-up of a platform corner stop: `docs/images/overload_stop_closeup.png` |
+| `load_cell_view.py` | How the load cells are screwed in: `docs/images/load_cell_mounting_3d.png` |
+| `nfc_front_case.py` | The optional upright NFC reader case: `final_files/FINAL_3D_PRINT/nfc_front/`. `--check` tests gaps and meshes |
 | `report_diagrams.py` | Block diagram, flowchart, wiring and sequence diagrams for the CSE360 report: `docs/images/report_*.png`, `wiring_diagram.png` |
 | `cat_fit.py` | Poses the real cat model at the window and checks its head and neck clear every edge |
 

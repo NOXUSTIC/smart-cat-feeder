@@ -6,6 +6,8 @@ IN THIS FOLDER
                        (Bambu Lab P2S, PLA). Read FINAL_3D_PRINT/README.txt (settings, joints, screw holes)
                        and FINAL_3D_PRINT/PART_NOTES.txt (what each part is, food box, PCB mounting).
                          already_printed/   parts that are done
+                         nfc_front/         optional upright NFC reader case in front of the bowl shelf, instead of
+                                            nfc_holder + nfc_clips. Not test-printed yet. Needs 2x M3 x 8 pan head more
                          optional/          expansion_plate, only if you add parts to the side rails later
   PCB_PRINT/           Sheets for making the controller PCB by hand (toner transfer + ferric chloride).
                        Read PCB_PRINT/README.txt. Rev D (153 x 56 mm) is current; rev C files are kept.
@@ -14,6 +16,8 @@ IN THIS FOLDER
                        tab Feeder: team checklist, print-done checklist, print weights + cost,
                                    electronics invoice (BOT-INV-26130743)
                        tab Screws: every joint's screw, its holes, and a shopping list
+  Screw_List.pdf       every screw and where it goes
+  Screw_List_final.pdf the short list to give to a screw shop
 
 EVERYTHING ELSE (one copy each, elsewhere in the repo)
   Wiring               ../docs/WIRING.md, ../docs/images/wiring_diagram.png,
