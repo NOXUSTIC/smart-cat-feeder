@@ -39,7 +39,7 @@ const uint8_t PIN_NFC_RST = 30;                            // PN532 RSTPDN (opti
 const uint16_t WAKE_MM = 400;            // something closer than this in front of the window wakes the feeder
 const uint16_t LEAVE_MM = 550;           // farther than this = the cat has left
 const uint32_t TAG_WAIT_MS = 15000;      // how long to wait for a tag after waking
-const uint32_t LEFT_CONFIRM_MS = 8000;   // the cat must be away this long to end a session
+const uint32_t LEFT_CONFIRM_MS = 4000;   // the cat must be away this long to end a session
 const int STEPS_PER_REV = 200 * 8;       // NEMA 17 at 1/8 microstep (MS1 + MS2 HIGH)
 const unsigned STEP_US = 600;            // cruise step period (about 62 rpm)
 const bool AUGER_INVERT = false;         // flip if the auger turns the wrong way
@@ -47,6 +47,7 @@ const float BOWL_TOL_G = 1.5;            // stop when within this of the target
 const uint8_t MAX_CHUNKS = 80;           // half turns per meal before giving up
 const uint8_t NO_GAIN_CHUNKS = 4;        // half turns with no weight gain = jam or empty food box
 const uint8_t MAX_JAMS = 3;
+const uint32_t WEIGH_MS = 3000;          // longest wait for a steady weight after the tag was touched
 const float CAT_MIN_KG = 0.8, CAT_MAX_KG = 12.0;
 const float PORTION_MAX_G = 40.0;        // hard cap per serving, also for "Feed now"
 
@@ -65,19 +66,20 @@ struct Hx711 {
   uint8_t dt, sck;
   long offset;
   float scale;                           // counts per gram
+  float lastG; uint32_t lastMs;          // newest background reading, see poll()
   void begin() { pinMode(sck, OUTPUT); digitalWrite(sck, LOW); pinMode(dt, INPUT); }
   long readRaw() {
     uint32_t t0 = millis();
     while (digitalRead(dt) == HIGH) { if (millis() - t0 > 200) return LONG_MIN; }
     long v = 0;
-    noInterrupts();
-    for (uint8_t i = 0; i < 24; i++) {
+    for (uint8_t i = 0; i < 25; i++) {     // 24 bits, then the 25th pulse: A, gain 128
+      noInterrupts();                      // only the HIGH pulse must be short; serial bytes get in between
       digitalWrite(sck, HIGH); delayMicroseconds(1);
-      v = (v << 1) | digitalRead(dt);
-      digitalWrite(sck, LOW); delayMicroseconds(1);
+      if (i < 24) v = (v << 1) | digitalRead(dt);
+      digitalWrite(sck, LOW);
+      interrupts();
+      delayMicroseconds(1);
     }
-    digitalWrite(sck, HIGH); delayMicroseconds(1); digitalWrite(sck, LOW);   // 25th pulse: A, gain 128
-    interrupts();
     if (v & 0x800000L) v |= 0xFF000000L;
     return v;
   }
@@ -87,10 +89,18 @@ struct Hx711 {
     return k ? s / k : LONG_MIN;
   }
   float grams(uint8_t n = 4) { long r = readAvg(n); return r == LONG_MIN ? NAN : (r - offset) / scale; }
+  bool poll() {                          // takes a reading only if one is ready (10 a second): never waits
+    if (digitalRead(dt) == HIGH) return false;
+    long r = readRaw();
+    if (r == LONG_MIN) return false;
+    lastG = (r - offset) / scale; lastMs = millis();
+    return true;
+  }
+  float live() { return lastMs && millis() - lastMs < 1000 ? lastG : grams(2); }
   bool tare(uint8_t n = 16) { long r = readAvg(n); if (r == LONG_MIN) return false; offset = r; return true; }
 };
-Hx711 plat = {PIN_HX_PLAT_DT, PIN_HX_PLAT_SCK, 0, 21.0};    // default scales: CALIBRATE (CAL PLAT / CAL BOWL)
-Hx711 bowl = {PIN_HX_BOWL_DT, PIN_HX_BOWL_SCK, 0, 420.0};
+Hx711 plat = {PIN_HX_PLAT_DT, PIN_HX_PLAT_SCK, 0, 21.0, 0, 0};    // default scales: CALIBRATE (CAL PLAT / CAL BOWL)
+Hx711 bowl = {PIN_HX_BOWL_DT, PIN_HX_BOWL_SCK, 0, 420.0, 0, 0};
 
 // ------------------------------------------------------------------ EEPROM: calibration + cat profiles
 const uint16_t EE_MAGIC = 0xCAFA;     // changed with the cat format: old cats are dropped, the calibration is kept
@@ -313,24 +323,49 @@ void uiTick() {                                           // call often: animate
 uint16_t distMm = 8190;
 uint16_t readDist() {
   if (!haveTof) return 8190;
+  static uint32_t lastMs = 0;            // about 15 new readings a second; between them, keep the last one
+  if (!(tof.readReg(VL53L0X::RESULT_INTERRUPT_STATUS) & 7)) return millis() - lastMs > 500 ? 8190 : distMm;
+  lastMs = millis();
   uint16_t d = tof.readRangeContinuousMillimeters();
   if (tof.timeoutOccurred() || d == 0) return 8190;
   return d;
 }
 
-// PN532 (HSU): ask for one ISO14443A tag (NTAG21x, MIFARE) at most every 150 ms. The reader answers
-// "no tag" by itself after a few retries, so this blocks for a few tens of ms at most.
+// PN532 (HSU): the reader searches for one ISO14443A tag (NTAG21x, MIFARE) by itself, without a break, and sends its
+// answer the moment it finds one. We only look at what has arrived, so this never waits. Asked again every second.
+bool nfcSearching = false;
 uint32_t lastNfcMs = 0;
+uint8_t nfcBuf[20], nfcN = 0;
 bool readTag(char *tagOut) {
-  if (!haveNfc || millis() - lastNfcMs < 150) return false;
-  lastNfcMs = millis();
-  while (NFC_SER.available()) NFC_SER.read();          // drop the tail of the last answer
-  uint8_t uid[7], len = 0;
-  if (!nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &len, 100) || len == 0 || len > 7) return false;
-  static const char HX[] = "0123456789ABCDEF";
-  for (uint8_t i = 0; i < len; i++) { tagOut[2 * i] = HX[uid[i] >> 4]; tagOut[2 * i + 1] = HX[uid[i] & 15]; }
-  tagOut[2 * len] = 0;
-  return true;
+  if (!haveNfc) return false;
+  if (!nfcSearching || millis() - lastNfcMs > 1000) {
+    static const uint8_t STOP[] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};            // drop the last search
+    static const uint8_t FIND[] = {0x00, 0x00, 0xFF, 0x04, 0xFC, 0xD4, 0x4A, 0x01, 0x00, 0xE1, 0x00};
+    NFC_SER.write(STOP, sizeof STOP); NFC_SER.flush(); delay(2);
+    while (NFC_SER.available()) NFC_SER.read();
+    NFC_SER.write(FIND, sizeof FIND);
+    nfcSearching = true; lastNfcMs = millis(); nfcN = 0;
+  }
+  while (NFC_SER.available()) {                          // D5 4B count number sens(2) sel uidLen uid.. checksum
+    uint8_t b = NFC_SER.read();
+    if (nfcN == 1 && b != 0x4B) nfcN = 0;
+    if (nfcN == 0 && b != 0xD5) continue;
+    nfcBuf[nfcN++] = b;
+    if (nfcN < 8) continue;
+    uint8_t len = nfcBuf[7];
+    if (nfcBuf[2] != 1 || (len != 4 && len != 7)) { nfcN = 0; continue; }
+    if (nfcN < 9 + len) continue;
+    uint8_t sum = 0;
+    for (uint8_t i = 0; i < nfcN; i++) sum += nfcBuf[i];
+    nfcN = 0;
+    if (sum) continue;                                   // damaged on the wire
+    static const char HX[] = "0123456789ABCDEF";
+    for (uint8_t i = 0; i < len; i++) { tagOut[2 * i] = HX[nfcBuf[8 + i] >> 4]; tagOut[2 * i + 1] = HX[nfcBuf[8 + i] & 15]; }
+    tagOut[2 * len] = 0;
+    nfcSearching = false;
+    return true;
+  }
+  return false;
 }
 
 // Receiver gain. 0x59 = 38 dB, 0x69 = 43 dB, 0x79 = 48 dB (the maximum, and what our reader uses by itself).
@@ -347,25 +382,38 @@ bool nfcSetGain() {
   return ok;
 }
 
-// Weigh the cat: wait for 10 readings in a row within +-60 g, up to 8 s.
+// The platform is weighed in the background all the time, so the weight is usually known before the tag is touched.
+// Steady = 8 readings in a row (0.8 s) within 120 g, or 6 % for a heavier cat. Keeps the highest steady weight since
+// the cat got on (a cat with two paws on the floor reads low) and forgets it when the platform is empty again.
+const uint8_t W_N = 8;
+float wWin[W_N], steadyG = NAN;
+uint8_t wPos = 0, wFill = 0;
+void trackPlat() {
+  uint32_t before = plat.lastMs;
+  if (!plat.poll()) return;
+  if (plat.lastMs - before > 450) wFill = 0;               // readings were missed: start again
+  if (plat.lastG < CAT_MIN_KG * 500) { wFill = 0; steadyG = NAN; return; }
+  wWin[wPos] = plat.lastG; wPos = (wPos + 1) % W_N;
+  if (wFill < W_N && ++wFill < W_N) return;
+  float lo = wWin[0], hi = wWin[0], sum = 0;
+  for (uint8_t i = 0; i < W_N; i++) { lo = min(lo, wWin[i]); hi = max(hi, wWin[i]); sum += wWin[i]; }
+  float mean = sum / W_N;
+  if (hi - lo < max(120.0f, mean * 0.06f) && (isnan(steadyG) || mean > steadyG)) steadyG = mean;
+}
+
+// Weight in grams: at once if it is already steady. expectG = last saved weight (0 = none): if the cat reads much
+// lighter it is probably not all on the platform yet, so give it until WEIGH_MS.
 bool weighStable = false;
-float weighCat() {
-  weighStable = false;
-  float win[10]; uint8_t n = 0; uint32_t t0 = millis(); float last = NAN;
-  while (millis() - t0 < 8000) {
-    float g = plat.grams(2);
-    if (isnan(g)) continue;
-    last = g;
-    win[n % 10] = g; n++;
-    if (n >= 10) {
-      float lo = win[0], hi = win[0], s = 0;
-      for (uint8_t i = 0; i < 10; i++) { lo = min(lo, win[i]); hi = max(hi, win[i]); s += win[i]; }
-      if (hi - lo < 120) { weighStable = true; return s / 10.0; }
-    }
+float weighCat(float expectG) {
+  uint32_t t0 = millis();
+  while (millis() - t0 < WEIGH_MS) {
+    trackPlat();
+    if (!isnan(steadyG) && steadyG > expectG * 0.75) break;
     pollCommands();
     uiTick();
   }
-  return last;    // not stable: best effort
+  weighStable = !isnan(steadyG);
+  return weighStable ? steadyG : plat.live();
 }
 
 // ------------------------------------------------------------------ auger
@@ -388,7 +436,7 @@ const char *dispenseResult = "ok";
 bool dispenseTurned = false;                               // the auger did turn
 float dispense(float grams) {
   dispenseTurned = false;
-  float start = bowl.grams(8), lastG = start;
+  float start = bowl.grams(4), lastG = start;
   if (isnan(start)) { dispenseResult = "bowl_scale_error"; return 0; }
   float target = start + grams;
   uint8_t noGain = 0, jams = 0;
@@ -398,7 +446,7 @@ float dispense(float grams) {
     if (chunk >= MAX_CHUNKS) { dispenseResult = "timeout"; break; }
     stepperRun(STEPS_PER_REV / 2, true); dispenseTurned = true;
     delay(350);                                            // let the kibble settle
-    float now = bowl.grams(8);
+    float now = bowl.grams(4);
     if (isnan(now)) { dispenseResult = "bowl_scale_error"; break; }
     if (now >= target - BOWL_TOL_G) break;
     if (now - lastG < 0.8) noGain++; else noGain = 0;
@@ -419,6 +467,7 @@ float dispense(float grams) {
 
 // ------------------------------------------------------------------ state machine
 enum State { IDLE, WAIT_TAG, EATING } state = IDLE;
+uint32_t wakeMs = 0;                      // when the ToF saw the cat
 uint32_t stateMs = 0, awayMs = 0, lastStatusMs = 0, lastZeroMs = 0;
 int curCat = -1;
 char curTag[15] = "";
@@ -430,8 +479,8 @@ void sendStatus() {
   ev(F("status"));
   kv(F("state"), state == IDLE ? "idle" : state == WAIT_TAG ? "wait_tag" : "eating");
   kn(F("dist_mm"), distMm, 0);
-  kn(F("plat_g"), plat.grams(2), 0);
-  float bg = bowl.grams(2);
+  kn(F("plat_g"), plat.live(), 0);
+  float bg = bowl.live();
   if (!isnan(bg)) lastBowlG = bg;
   kn(F("bowl_g"), bg, 1);
   kn(F("day"), today(), 0); kv(F("clock"), dayBase < 0 ? "no" : "yes");
@@ -490,7 +539,10 @@ bool serveCat(int i, const char *tag) {
   rollDay();
   bool isNew = i < 0;
   screen(M_LOOK, isNew ? "Hello!" : store.cats[i].name, "Weighing...", "Stand still, please");
-  float kg = weighCat() / 1000.0;
+  uint32_t tagMs = millis();
+  float kg = weighCat(isNew ? 0 : store.cats[i].lastKg10 * 100.0) / 1000.0;
+  ev(F("timing")); kn(F("tag_ms"), tagMs - wakeMs, 0); kn(F("weigh_ms"), millis() - tagMs, 0);
+  kv(F("steady"), weighStable ? "yes" : "no"); out(F("}")); endl();
   bool inRange = !isnan(kg) && kg >= CAT_MIN_KG && kg <= CAT_MAX_KG;
   if (isNew) {
     const char *why = NULL;
@@ -567,7 +619,6 @@ bool serveCat(int i, const char *tag) {
 
 void endSession() {
   if (curCat >= 0 && !isnan(bowlAfter)) {
-    delay(1500);
     float now = bowl.grams(8);
     float eaten = isnan(now) ? NAN : max(0.0f, bowlAfter - now);
     ev(F("ate")); kv(F("tag"), store.cats[curCat].tag); kv(F("name"), store.cats[curCat].name);
@@ -679,14 +730,20 @@ void setup() {
   screen(M_HAPPY, "MeowTech", "Waking up...", "Smart Cat Feeder");
   tof.setTimeout(100);
   haveTof = tof.init();
-  if (haveTof) tof.startContinuous(100);
+  if (haveTof) tof.startContinuous();      // back to back, no pause in between
   nfc.begin();                                   // opens Serial2 at 115200 and wakes the PN532
   NFC_SER.setTimeout(30);                        // a "no tag" answer is shorter than the library reads
   haveNfc = nfc.getFirmwareVersion() != 0;
-  if (haveNfc) nfc.setPassiveActivationRetries(0x10);   // answer "no tag" quickly instead of waiting forever
+  if (haveNfc) nfc.setPassiveActivationRetries(0xFF);   // keep searching until there is a tag
   bool nfcGain = haveNfc && nfcSetGain();
   // tare both scales at power-on: keep the platform and the bowl empty while it starts
-  plat.tare(); bowl.tare();                      // fresh zero each boot; the calibration scale comes from EEPROM
+  bowl.tare();                                   // fresh zero each boot; the calibration scale comes from EEPROM
+  if (plat.tare()) {
+    // something heavy on it already (a cat, after a power blink)? then use the last good zero instead
+    float extra = (plat.offset - store.platOffset) / plat.scale;
+    if (store.platOffset && extra > 500 && extra < CAT_MAX_KG * 1000) plat.offset = store.platOffset;
+    else saveStore();
+  }
   rollDay();
   endl();                                        // ends a line that a restart cut short
   ev(F("boot")); kv(F("tof"), haveTof ? "ok" : "missing"); kv(F("oled"), haveOled ? "ok" : "missing");
@@ -701,12 +758,13 @@ void loop() {
   pollCommands();
   rollDay();
   distMm = readDist();
+  trackPlat(); bowl.poll();
   uint32_t now = millis();
 
   switch (state) {
     case IDLE: {
       if (distMm < WAKE_MM) {
-        lastNfcMs = 0;
+        nfcSearching = false; wakeMs = now;
         screen(M_LOOK, "Hello!", "Who's there?", "Show me your tag");
         setState(WAIT_TAG);
         break;
@@ -726,7 +784,7 @@ void loop() {
         if (serveCat(findCat(tag), curTag)) { setState(EATING); awayMs = 0; }
         else {                             // new tag but no cat on the platform: keep listening
           uint32_t t0 = millis();
-          while (millis() - t0 < 2500) { pollCommands(); uiTick(); }
+          while (millis() - t0 < 600) { trackPlat(); pollCommands(); uiTick(); }
           screen(M_LOOK, "Hello!", "Hop on the", "platform + touch tag");
           setState(WAIT_TAG);
         }
@@ -746,5 +804,5 @@ void loop() {
   }
 
   uiTick();
-  if (now - lastStatusMs > 5000) { lastStatusMs = now; sendStatus(); }
+  if (now - lastStatusMs > (state == IDLE ? 5000UL : 2000UL)) { lastStatusMs = now; sendStatus(); }
 }
