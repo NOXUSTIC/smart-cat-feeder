@@ -157,14 +157,116 @@ void kn(const __FlashStringHelper *k, float v, uint8_t d = 1, bool comma = true)
 }
 void ev(const __FlashStringHelper *type) { out(F("{\"t\":\"")); out(type); out(F("\"")); }
 
-void screen(const char *l1, const char *l2 = "", const char *l3 = "") {
+// ------------------------------------------------------------------ OLED face: a little cat that shows its mood
+// Layout: the cat's head on the left (x 0-42), the title and one line on the right (x 44+), a full-width line
+// (or a progress bar while serving) along the bottom. uiTick() redraws about 7 times a second to animate it.
+enum : uint8_t { M_SLEEP, M_LOOK, M_HAPPY, M_EAT, M_LOVE, M_SAD, M_HUH };
+uint8_t uiMood = M_SLEEP;
+char uiL1[16] = "", uiL2[22] = "", uiL3[24] = "";
+float uiProg = -1;                       // 0..1 shows a progress bar instead of line 3
+uint16_t uiFrame = 0;
+float lastBowlG = 0;                     // last bowl reading, for the idle screen
+uint32_t uiLastMs = 0;
+const uint8_t CX = 20, CY = 30, HR = 16; // head centre and radius
+const uint8_t HEART[] PROGMEM = {0x6C, 0xFE, 0xFE, 0x7C, 0x38, 0x10};   // 7 x 6
+
+void drawEye(int8_t dx, uint8_t mood) {
+  int16_t ex = CX + dx, ey = CY - 2;
+  bool blink = (uiFrame % 23) == 0;
+  switch (mood) {
+    case M_SLEEP:                                         // closed, curved down
+      oled.drawCircleHelper(ex, ey - 1, 3, 4 | 8, SSD1306_BLACK); break;
+    case M_HAPPY:                                         // ^ ^
+      oled.drawCircleHelper(ex, ey + 1, 3, 1 | 2, SSD1306_BLACK);
+      oled.drawCircleHelper(ex, ey + 2, 3, 1 | 2, SSD1306_BLACK); break;
+    case M_LOVE:                                          // beating heart eyes
+      oled.drawBitmap(ex - 3, ey - 3 + (uiFrame & 1), HEART, 7, 6, SSD1306_BLACK); break;
+    case M_SAD:
+      oled.fillCircle(ex, ey + 1, 3, SSD1306_BLACK);
+      oled.drawPixel(ex - 1, ey, SSD1306_WHITE);
+      oled.drawLine(ex - 3, ey - 3 - (dx > 0 ? 2 : 0), ex + 3, ey - 3 - (dx < 0 ? 2 : 0), SSD1306_BLACK); break;
+    default: {                                            // LOOK, EAT, HUH: open eyes that look around and blink
+      if (blink) { oled.drawFastHLine(ex - 3, ey, 7, SSD1306_BLACK); break; }
+      int8_t r = (mood == M_HUH && dx > 0) ? 2 : 3;
+      int8_t look = 0, down = 0;
+      if (mood == M_LOOK) { uint8_t p = (uiFrame / 8) % 4; look = p == 1 ? -1 : p == 3 ? 1 : 0; }
+      if (mood == M_EAT) down = 1;
+      oled.fillCircle(ex + look, ey + down, r, SSD1306_BLACK);
+      oled.drawPixel(ex + look - 1, ey + down - 1, SSD1306_WHITE);   // shine
+    }
+  }
+}
+
+void drawCat(uint8_t mood) {
+  // ears (one twitches now and then), head
+  int8_t tw = (mood != M_SLEEP && (uiFrame % 31) < 2) ? 2 : 0;
+  oled.fillTriangle(CX - 15, CY - 6, CX - 12, CY - 22 + tw, CX - 3, CY - 14, SSD1306_WHITE);
+  oled.fillTriangle(CX + 15, CY - 6, CX + 12, CY - 22, CX + 3, CY - 14, SSD1306_WHITE);
+  oled.fillCircle(CX, CY, HR, SSD1306_WHITE);
+  oled.fillTriangle(CX - 12, CY - 10, CX - 11, CY - 17 + tw, CX - 7, CY - 13, SSD1306_BLACK);
+  oled.fillTriangle(CX + 12, CY - 10, CX + 11, CY - 17, CX + 7, CY - 13, SSD1306_BLACK);
+  drawEye(-6, mood); drawEye(6, mood);
+  // nose, whiskers
+  oled.fillTriangle(CX - 2, CY + 3, CX + 2, CY + 3, CX, CY + 5, SSD1306_BLACK);
+  oled.drawLine(CX - 7, CY + 4, CX - 14, CY + 2, SSD1306_BLACK);
+  oled.drawLine(CX - 7, CY + 6, CX - 14, CY + 7, SSD1306_BLACK);
+  oled.drawLine(CX + 7, CY + 4, CX + 14, CY + 2, SSD1306_BLACK);
+  oled.drawLine(CX + 7, CY + 6, CX + 14, CY + 7, SSD1306_BLACK);
+  // mouth
+  bool open = (mood == M_HAPPY) || (mood == M_EAT && (uiFrame & 2));
+  if (mood == M_SAD) oled.drawCircleHelper(CX, CY + 10, 3, 1 | 2, SSD1306_BLACK);
+  else if (open) oled.fillRoundRect(CX - 3, CY + 6, 7, 5, 2, SSD1306_BLACK);
+  else { oled.drawCircleHelper(CX - 2, CY + 5, 2, 4 | 8, SSD1306_BLACK); oled.drawCircleHelper(CX + 2, CY + 5, 2, 4 | 8, SSD1306_BLACK); }
+  // extras around the head
+  oled.setTextSize(1); oled.setTextColor(SSD1306_WHITE);
+  if (mood == M_SLEEP) {                                  // z z Z drifting up
+    uint8_t k = (uiFrame / 4) % 4;
+    if (k > 0) { oled.setCursor(35, 10); oled.print('z'); }
+    if (k > 1) { oled.setCursor(39, 4); oled.print('z'); }
+    if (k > 2) { oled.setCursor(43, 0); oled.print('Z'); }
+  } else if (mood == M_SAD) {                             // a tear rolling down
+    oled.fillCircle(CX - 8, CY + 2 + (uiFrame % 7), 1, SSD1306_BLACK);
+  } else if (mood == M_HUH) {
+    if (uiFrame & 4) { oled.setCursor(36, 2); oled.print('?'); }
+  } else if (mood == M_LOVE) {                            // a small heart floating up
+    oled.drawBitmap(34, 12 - (uiFrame % 10), HEART, 7, 6, SSD1306_WHITE);
+  } else if (mood == M_HAPPY && (uiFrame & 2)) {          // sparkle
+    oled.drawFastHLine(34, 6, 5, SSD1306_WHITE); oled.drawFastVLine(36, 4, 5, SSD1306_WHITE);
+  }
+}
+
+void uiDraw() {
   if (!haveOled) return;
   oled.clearDisplay();
+  drawCat(uiMood);
   oled.setTextColor(SSD1306_WHITE);
-  oled.setTextSize(2); oled.setCursor(0, 0); oled.print(l1);
-  oled.setTextSize(1); oled.setCursor(0, 30); oled.print(l2);
-  oled.setCursor(0, 46); oled.print(l3);
+  uint8_t sz = strlen(uiL1) * 12 <= 84 ? 2 : 1;           // big title if it fits
+  oled.setTextSize(sz); oled.setCursor(44, sz == 2 ? 12 : 16); oled.print(uiL1);
+  oled.setTextSize(1); oled.setCursor(44, 34); oled.print(uiL2);
+  oled.drawFastHLine(0, 50, 128, SSD1306_WHITE);
+  if (uiProg >= 0) {                                      // food bar with a bouncing kibble
+    uint8_t w = (uint8_t)(constrain(uiProg, 0.0f, 1.0f) * 100);
+    oled.drawRoundRect(0, 54, 104, 9, 3, SSD1306_WHITE);
+    oled.fillRoundRect(2, 56, w, 5, 2, SSD1306_WHITE);
+    oled.fillCircle(116, 58 - (uiFrame & 1) * 2, 3, SSD1306_WHITE);
+  } else {
+    oled.setCursor((128 - 6 * (int)strlen(uiL3)) / 2 > 0 ? (128 - 6 * strlen(uiL3)) / 2 : 0, 54);
+    oled.print(uiL3);
+  }
   oled.display();
+}
+
+void screen(uint8_t mood, const char *l1, const char *l2 = "", const char *l3 = "") {
+  uiMood = mood;
+  strncpy(uiL1, l1, sizeof uiL1 - 1); strncpy(uiL2, l2, sizeof uiL2 - 1); strncpy(uiL3, l3, sizeof uiL3 - 1);
+  uiProg = -1;
+  uiDraw();
+}
+
+void uiTick() {                                           // call often: animates the face
+  if (millis() - uiLastMs < 140) return;
+  uiLastMs = millis(); uiFrame++;
+  uiDraw();
 }
 
 // ------------------------------------------------------------------ sensors
@@ -191,6 +293,20 @@ bool readTag(char *tagOut) {
   return true;
 }
 
+// Receiver gain. 0x59 = 38 dB, 0x69 = 43 dB, 0x79 = 48 dB (the maximum, and what our reader uses by itself).
+// RFConfiguration item 0x0A sets all 11 analog values for 106 kbps type A; the other 10 are what our reader reported.
+const uint8_t NFC_GAIN = 0x79;
+bool nfcSetGain() {
+  uint8_t cmd[] = {0x32, 0x0A, NFC_GAIN, 0xF4, 0x3F, 0x11, 0x4D, 0x45, 0x61, 0x6F, 0x26, 0x62, 0x87};
+  delay(20);
+  while (NFC_SER.available()) NFC_SER.read();          // drop the tail of the last answer
+  if (!nfc.sendCommandCheckAck(cmd, sizeof cmd, 200)) return false;
+  uint8_t prev = 0; bool ok = false;                   // the answer holds D5 33 when the chip accepted it
+  uint32_t t0 = millis();
+  while (millis() - t0 < 30) if (NFC_SER.available()) { uint8_t b = NFC_SER.read(); if (prev == 0xD5 && b == 0x33) ok = true; prev = b; }
+  return ok;
+}
+
 // Weigh the cat: wait for 10 readings in a row within +-60 g, up to 8 s.
 float weighCat() {
   float win[10]; uint8_t n = 0; uint32_t t0 = millis(); float last = NAN;
@@ -205,6 +321,7 @@ float weighCat() {
       if (hi - lo < 120) return s / 10.0;
     }
     pollCommands();
+    uiTick();
   }
   return last;    // not stable: best effort
 }
@@ -232,6 +349,7 @@ float dispense(float grams) {
   float target = start + grams;
   uint8_t noGain = 0, jams = 0;
   dispenseResult = "ok";
+  uiProg = 0; uiDraw();
   for (uint8_t chunk = 0; ; chunk++) {
     if (chunk >= MAX_CHUNKS) { dispenseResult = "timeout"; break; }
     stepperRun(STEPS_PER_REV / 2, true);
@@ -246,9 +364,11 @@ float dispense(float grams) {
       if (++jams >= MAX_JAMS) { dispenseResult = "no_food_or_jam"; break; }
     }
     lastG = now;
+    uiProg = (now - start) / grams; uiTick();
     pollCommands();
   }
   stepperOff();
+  uiProg = -1;
   float added = bowl.grams(8) - start;
   return added > 0 ? added : 0;
 }
@@ -267,12 +387,28 @@ void sendStatus() {
   kv(F("state"), state == IDLE ? "idle" : state == WAIT_TAG ? "wait_tag" : "eating");
   kn(F("dist_mm"), distMm, 0);
   kn(F("plat_g"), plat.grams(2), 0);
-  kn(F("bowl_g"), bowl.grams(2), 1);
+  float bg = bowl.grams(2);
+  if (!isnan(bg)) lastBowlG = bg;
+  kn(F("bowl_g"), bg, 1);
   kn(F("day"), today(), 0);
   kv(F("tof"), haveTof ? "ok" : "missing");
   kv(F("oled"), haveOled ? "ok" : "missing");
   kv(F("nfc"), haveNfc ? "ok" : "missing");
   out(F("}")); endl();
+  if (state == IDLE) idleScreen(false);
+}
+
+// Sleeping cat with today's total and what is left in the bowl. force = switch to it; else refresh only.
+
+void idleScreen(bool force) {
+  if (!force && uiMood != M_SLEEP) return;
+  float fed = 0;
+  for (uint8_t i = 0; i < MAX_CATS; i++) fed += runs[i].fedTodayG;
+  char l2[22], l3[24], a[8], b[8];
+  dtostrf(fed, 1, 0, a); dtostrf(max(0.0f, lastBowlG), 1, 0, b);
+  snprintf(l2, sizeof l2, "Fed %s g", a);
+  snprintf(l3, sizeof l3, "Bowl: %s g", b);
+  screen(M_SLEEP, "Ready", l2, l3);
 }
 
 void sendCats() {
@@ -304,7 +440,7 @@ void serveCat(int i) {
   Cat &c = store.cats[i];
   CatRun &r = runs[i];
   rollDay();
-  screen(c.name, "Weighing...");
+  screen(M_LOOK, c.name, "Weighing...", "Step on the scale");
   float g = weighCat();
   float kg = g / 1000.0;
   bool weighed = !isnan(kg) && kg >= CAT_MIN_KG && kg <= CAT_MAX_KG;
@@ -320,8 +456,8 @@ void serveCat(int i) {
   char l2[22], l3[22];
   dtostrf(kg, 3, 1, l2); strcat(l2, weighed ? " kg" : " kg (last)");
   if (tooSoon || portion < 2) {
-    snprintf(l3, sizeof l3, "%s", tooSoon ? "Too soon - no food" : "Daily limit reached");
-    screen(c.name, l2, l3);
+    snprintf(l3, sizeof l3, "%s", tooSoon ? "Not yet, come back!" : "All done for today");
+    screen(M_SAD, c.name, l2, l3);
     ev(F("skip")); kv(F("tag"), c.tag); kv(F("name"), c.name); kn(F("cat_kg"), kg, 2);
     kv(F("weighed"), weighed ? "yes" : "no"); kv(F("why"), tooSoon ? "too_soon" : "daily_limit");
     kn(F("fed_today_g"), r.fedTodayG, 0); out(F("}")); endl();
@@ -329,14 +465,15 @@ void serveCat(int i) {
     return;
   }
   char pg[8]; dtostrf(portion, 2, 0, pg);
-  snprintf(l3, sizeof l3, "Serving %s g", pg);
-  screen(c.name, l2, l3);
+  snprintf(l2, sizeof l2, "Serving %s g", pg);
+  screen(M_EAT, c.name, l2);
   dispensedG = dispense(portion);
   r.fedTodayG += dispensedG; r.lastFeedMs = millis(); r.everFed = true;
   bowlAfter = bowl.grams(8);
   dtostrf(dispensedG, 2, 0, pg);
-  snprintf(l3, sizeof l3, "%s g served", pg);
-  screen(c.name, l2, l3);
+  bool okFed = !strcmp(dispenseResult, "ok");
+  snprintf(l2, sizeof l2, "%s g served", pg);
+  screen(okFed ? M_LOVE : M_SAD, c.name, l2, okFed ? "Bon appetit!" : "Check the food box!");
   ev(F("fed")); kv(F("tag"), c.tag); kv(F("name"), c.name); kn(F("cat_kg"), kg, 2);
   kv(F("weighed"), weighed ? "yes" : "no"); kn(F("target_g"), portion, 1); kn(F("served_g"), dispensedG, 1);
   kv(F("result"), dispenseResult); kn(F("fed_today_g"), r.fedTodayG, 0); out(F("}")); endl();
@@ -351,7 +488,7 @@ void endSession() {
     kn(F("eaten_g"), eaten, 1); kn(F("served_g"), dispensedG, 1); out(F("}")); endl();
   }
   curCat = -1; curTag[0] = 0; bowlAfter = NAN;
-  screen("Ready");
+  idleScreen(true);
   setState(IDLE);
 }
 
@@ -375,11 +512,11 @@ void handleCommand(char *line) {
   else if (!strcmp(cmd, "FEED") && a1) {
     if (state != IDLE) { reply(false, "busy"); return; }
     float g = constrain(atof(a1), 1, PORTION_MAX_G);
-    screen("Manual", "Serving...");
+    screen(M_EAT, "Snack!", "Serving...");
     float got = dispense(g);
     ev(F("manual_feed")); kn(F("target_g"), g, 1); kn(F("served_g"), got, 1); kv(F("result"), dispenseResult);
     out(F("}")); endl();
-    screen("Ready");
+    idleScreen(true);
   }
   else if (!strcmp(cmd, "TARE") && a1) {
     bool bowlSide = toupper(a1[0]) == 'B';
@@ -452,7 +589,8 @@ void setup() {
   loadStore();
   Wire.begin();
   haveOled = oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
-  screen("Starting");
+  Wire.setClock(400000);                         // faster I2C so the face animates smoothly
+  screen(M_HAPPY, "MeowTech", "Waking up...", "Smart Cat Feeder");
   tof.setTimeout(100);
   haveTof = tof.init();
   if (haveTof) tof.startContinuous(100);
@@ -460,13 +598,15 @@ void setup() {
   NFC_SER.setTimeout(30);                        // a "no tag" answer is shorter than the library reads
   haveNfc = nfc.getFirmwareVersion() != 0;
   if (haveNfc) nfc.setPassiveActivationRetries(0x10);   // answer "no tag" quickly instead of waiting forever
+  bool nfcGain = haveNfc && nfcSetGain();
   // tare both scales at power-on: keep the platform and the bowl empty while it starts
   plat.tare(); bowl.tare();                      // fresh zero each boot; the calibration scale comes from EEPROM
   rollDay();
   ev(F("boot")); kv(F("tof"), haveTof ? "ok" : "missing"); kv(F("oled"), haveOled ? "ok" : "missing");
-  kv(F("nfc"), haveNfc ? "ok" : "missing");
+  kv(F("nfc"), haveNfc ? "ok" : "missing"); kv(F("nfc_gain"), nfcGain ? "set" : "default");
   out(F("}")); endl();
-  screen("Ready");
+  delay(800);
+  idleScreen(true);
   setState(IDLE);
 }
 
@@ -480,7 +620,7 @@ void loop() {
     case IDLE: {
       if (distMm < WAKE_MM) {
         lastNfcMs = 0;
-        screen("Hello!", "Reading tag...");
+        screen(M_LOOK, "Hello!", "Who's there?", "Show me your tag");
         setState(WAIT_TAG);
         break;
       }
@@ -498,7 +638,7 @@ void loop() {
         strcpy(curTag, tag);
         int i = findCat(tag);
         if (i < 0) {
-          screen("Unknown", tag, "Add it on the web page");
+          screen(M_HUH, "Who?", "New friend!", tag);
           ev(F("unknown_tag")); kv(F("tag"), tag); out(F("}")); endl();
           delay(3000);
           setState(EATING);                // wait for it to leave before waking again
@@ -510,7 +650,7 @@ void loop() {
         setState(EATING);
         awayMs = 0;
       } else if (now - stateMs > TAG_WAIT_MS) {
-        if (distMm > LEAVE_MM) { screen("Ready"); setState(IDLE); }
+        if (distMm > LEAVE_MM) { idleScreen(true); setState(IDLE); }
         else stateMs = now - TAG_WAIT_MS / 2;   // still there, no tag: keep listening a bit longer
       }
       break;
@@ -524,5 +664,6 @@ void loop() {
     }
   }
 
+  uiTick();
   if (now - lastStatusMs > 5000) { lastStatusMs = now; sendStatus(); }
 }
