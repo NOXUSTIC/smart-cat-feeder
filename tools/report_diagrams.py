@@ -100,7 +100,7 @@ def block():
         b.append(arrow(f"M274 {y}H468", label=bus, lx=371, ly=y - 8, anchor="middle"))
     # mega
     b.append(box(470, 170, 250, 364, ["Arduino Mega 2560", "master controller", "", "reads sensors", "identifies the cat",
-                                      "computes the portion", "drives the auger", "logs events (JSON)"], ACC_BG, ACC, 2.2, size=17))
+                                      "looks up the portion", "drives the auger", "logs events (JSON)"], ACC_BG, ACC, 2.2, size=17))
     # outputs
     b.append(f'<text x="916" y="176" font-size="14" font-weight="600" fill="{QUIET}">OUTPUTS</text>')
     b.append(box(916, 216, 300, 68, ["A4988 driver + NEMA 17", "turns the auger: food to the bowl"]))
@@ -112,7 +112,7 @@ def block():
     b.append(arrow("M580 534V598", label="UART1, 115200", lx=570, ly=572, anchor="end"))
     b.append(arrow("M610 598V536"))
     b.append(f'<text x="618" y="556" font-size="12" fill="{QUIET}">events up, commands down</text>')
-    b.append(box(916, 560, 300, 64, ["Phone / PC browser", "status, log, cat setup (HTTP)"]))
+    b.append(box(916, 560, 300, 64, ["Phone / PC browser", "status, daily log, cats (HTTP)"]))
     b.append(box(916, 650, 300, 64, ["Internet time server (NTP)", "daily reset at local midnight"]))
     b.append(arrow("M720 626H914", label="Wi-Fi", lx=817, ly=618, anchor="middle"))
     b.append(arrow("M914 682H760V650H722", label="time", lx=770, ly=700))
@@ -127,26 +127,26 @@ def flow():
     b = [f'<text x="24" y="36" font-size="20" font-weight="600" fill="{INK}">Meal flowchart (Arduino Mega firmware)</text>']
     b.append(term(X, 84, 300, 52, ["Power on", "load cats from EEPROM, tare scales"]))
     b.append(arrow(f"M{X} 110V140"))
-    b.append(box(X - 150, 142, 300, 56, ["IDLE: read distance", "auto-zero platform every 10 min"]))
+    b.append(box(X - 150, 142, 300, 56, ["IDLE: read distance", "weigh platform in the background"]))
     b.append(arrow(f"M{X} 198V228"))
     b.append(diamond(X, 280, 260, 104, ["Something closer", "than 40 cm?"]))
     b.append(arrow(f"M{X - 130} 280H{X - 260}V170H{X - 152}", label="no", lx=X - 200, ly=272))
     b.append(arrow(f"M{X} 332V362", label="yes", lx=X + 8, ly=352))
-    b.append(box(X - 150, 364, 300, 56, ["Wake display, read NFC tag", "(up to 15 s)"]))
+    b.append(box(X - 150, 364, 300, 56, ["Wake display, search for the tag", "(platform weighed meanwhile)"]))
     b.append(arrow(f"M{X} 420V450"))
     b.append(diamond(X, 500, 260, 100, ["Tag read?"]))
     b.append(arrow(f"M{X - 130} 500H{X - 280}V160H{X - 152}", label="no, cat left", lx=X - 268, ly=492))
     b.append(arrow(f"M{X} 550V580", label="yes", lx=X + 8, ly=570))
     b.append(diamond(X, 630, 260, 100, ["Known cat?"]))
     b.append(arrow(f"M{X + 130} 630H{X + 230}", label="no", lx=X + 150, ly=622))
-    b.append(box(X + 232, 600, 260, 60, ["Log unknown_tag", "web form offers to add it"]))
-    b.append(arrow(f"M{X + 492} 630H{X + 540}V1440H{X + 152}"))
+    b.append(box(X + 232, 600, 260, 60, ["New cat: save tag and weight", "(not steady: log unknown_tag, retry)"]))
+    b.append(arrow(f"M{X + 362} 660V746H{X + 152}"))
     b.append(arrow(f"M{X} 680V710", label="yes", lx=X + 8, ly=700))
-    b.append(box(X - 150, 712, 300, 68, ["Weigh the cat", "10 steady readings within 8 s", "(else use its last weight)"]))
+    b.append(box(X - 150, 712, 300, 68, ["Weigh the cat", "steady for 0.8 s, 3 s at most", "(else use its last weight)"]))
     b.append(arrow(f"M{X} 780V810"))
-    b.append(box(X - 150, 812, 300, 68, ["Portion = kg x g/kg", "capped by daily allowance", "and 40 g per meal"]))
+    b.append(box(X - 150, 812, 300, 68, ["Food per day from the table", "(overweight: average amount)", "portion = rest of day / meals left"]))
     b.append(arrow(f"M{X} 880V910"))
-    b.append(diamond(X, 966, 290, 112, ["Too soon since last", "meal, or portion < 2 g?"]))
+    b.append(diamond(X, 966, 290, 112, ["Next meal not due yet,", "or 3 meals served?"]))
     b.append(arrow(f"M{X + 145} 966H{X + 230}", label="yes", lx=X + 160, ly=958))
     b.append(box(X + 232, 936, 260, 60, ["Log skip", "(too_soon / daily_limit)"]))
     b.append(arrow(f"M{X} 1022V1052", label="no", lx=X + 8, ly=1042))
@@ -166,13 +166,13 @@ def flow():
     b.append(arrow(f"M{X - 220} 1310H{X - 152}", label=None))
     b.append(f'<text x="{X - 376}" y="1362" font-size="13" fill="{QUIET}">3rd jam: stop, result no_food_or_jam</text>')
     # wait + ate
-    b.append(arrow(f"M{X + 362} 996V1440", label=None))
-    b.append(box(X - 150, 1412, 300, 56, ["Wait until the cat is farther", "than 55 cm for 8 s"]))
+    b.append(arrow(f"M{X + 362} 996V1440H{X + 152}"))
+    b.append(box(X - 150, 1412, 300, 56, ["Wait until the cat is farther", "than 55 cm for 4 s"]))
     b.append(arrow(f"M{X} 1468V1498"))
     b.append(box(X - 150, 1500, 300, 56, ["Log ate", "grams eaten = bowl drop"]))
     b.append(arrow(f"M{X + 150} 1528H{X + 600}V170H{X + 152}", label="back to IDLE", lx=X + 608, ly=860))
     b.append(f'<text x="24" y="{H - 30}" font-size="13" fill="{QUIET}">Every event is sent as one JSON line to the ESP32, which keeps the log and shows it on the web page. '
-             f'A status line goes out every 5 s.</text>')
+             f'A status line goes out every 5 s (2 s while a cat is there).</text>')
     render("report_flowchart", W, H, "".join(b))
 
 
@@ -183,15 +183,15 @@ def workflow():
     msgs = [  # (from, to, label, colour key)
         (0, 1, "walks up: distance < 40 cm (VL53L0X, I2C)", "s"),
         (1, 2, "distance reading", "s"),
+        (1, 2, "platform weight, all the time (HX711 #1)", "s"),
         (0, 1, "collar tag near the PN532", "s"),
         (1, 2, "tag UID over UART2", "s"),
-        (1, 2, "platform weight (HX711 #1)", "s"),
-        (2, 2, "portion = kg x g/kg, limits", "m"),
+        (2, 2, "portion = food per day for this weight / 3", "m"),
         (2, 1, "STEP / DIR to A4988: auger turns", "s"),
         (1, 2, "bowl weight (HX711 #2) until portion reached", "s"),
         (2, 3, "{\"t\":\"fed\", name, cat_kg, served_g} over UART1", "e"),
-        (3, 4, "GET /api/log, /api/status", "e"),
-        (0, 1, "walks away: distance > 55 cm for 8 s", "s"),
+        (3, 4, "GET /api/status, /api/cats, /api/daily", "e"),
+        (0, 1, "walks away: distance > 55 cm for 4 s", "s"),
         (2, 3, "{\"t\":\"ate\", eaten_g}", "e"),
         (4, 3, "POST /api/cmd  SETCAT <tag> <name> ...", "c"),
         (3, 2, "SETCAT line over UART1, saved in EEPROM", "c"),
