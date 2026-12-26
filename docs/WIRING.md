@@ -137,8 +137,8 @@ bend them flat straight away (about 5 mm to the lid), or solder the wires to the
 2. **ESP32**: install the "esp32 by Espressif" boards package (3.x). Board "ESP32 Dev Module". No extra libraries.
    Copy `firmware/esp32_slave/secrets.example.h` to `secrets.h` in the same folder and fill in your WiFi, a web password and your time zone. `secrets.h` is git-ignored.
    Upload `firmware/esp32_slave/esp32_slave.ino`.
-3. Open the ESP32's serial monitor (115200). It prints the address, for example `http://192.168.1.50`. `http://catfeeder.local` also works on most computers and phones.
-   If it can't join your WiFi, it starts its own network **CatFeeder** (password `AP_PASS` from `secrets.h`). Join it and open `http://192.168.4.1`.
+3. The address, for example `http://192.168.1.50`, appears on the feeder's own screen while it is idle. `http://catfeeder.local` also works on most computers and phones.
+   The ESP32 only uses the WiFi in `secrets.h` (2.4 GHz). It has no network of its own and keeps trying until it is connected; the feeder keeps feeding meanwhile.
 
 Both boards print the same JSON events on USB at 115200, so you can test the Mega alone from its serial monitor.
 
@@ -149,19 +149,27 @@ Both boards print the same JSON events on USB at 115200, so you can test the Meg
 3. **Calibrate the platform**: put something heavier on the platform (for example a 2000 g water bottle), then send `CAL PLAT 2000`.
    Calibration is saved in EEPROM. The bowl and platform are re-zeroed at every boot, so start with both empty.
 4. **Test the auger**: *Feed now* 10 g, or `FEED 10`. Check that it turns the right way and that the bowl stops near 10 g.
-5. **Add each cat**: bring the cat's tag to the reader. The log shows `unknown_tag 04A1B2C3D4E580` (14 characters for NTAG tags, 8 for MIFARE Classic and key tags), and the web form fills the tag in for you. Then save the cat:
-   `SETCAT 04A1B2C3D4E580 Luna 40 60 120`
-   This means 4.0 g of food per kg of cat per meal, at most 60 g a day, and at least 120 minutes between meals.
-   **Portion sizes are only placeholders. Set them with your vet** for your food's calories and your cat's needs. The firmware caps any single meal at 40 g.
+5. **Add each cat**: the cat stands on the platform and touches its tag on the reader. Once it stands still, the feeder saves the tag and the weight and names it, for example `Cat_E580`. Press *Edit* on the web page to rename it, or send
+   `SETCAT 04A1B2C3D4E580 Luna 60`, where 60 means overweight above 6.0 kg.
+   **The amounts are guidelines only. Check them with your vet** for your food's calories and your cat's needs.
 6. `DELCAT <tag>` removes a cat. `CATS` lists them. `STATUS` shows live readings.
 
 ## How a meal works
 
 1. The VL53L0X sees something closer than 40 cm in front of the window, and the OLED wakes.
-2. The feeder waits up to 15 s for a known tag. With no tag or an unknown tag, nothing is dispensed.
-3. The platform weighs the cat, waiting up to 8 s for 10 readings within 120 g of each other.
-4. Portion = weight × g/kg, limited by the cat's daily maximum, the minimum gap since its last meal and the 40 g cap.
-5. The auger turns in half turns until the bowl gains the portion. If 4 half turns add no weight, it backs off to clear a jam. After 3 jams it stops and logs `no_food_or_jam`.
-6. When the cat has been away more than 55 cm for 8 s, the feeder logs `ate` with the grams eaten.
+2. The feeder waits for the tag. Without a tag nothing is dispensed.
+3. The platform weighs the cat from the moment it steps on (steady for 0.8 s is enough), so the weight is usually ready when the tag is touched. If not, it waits up to 3 s. The weight is saved and shown on the web page. If the cat won't stand still, the last saved weight is used.
+4. Food per day comes from the weight, with the values in between interpolated:
 
-"Fed today" resets at local midnight. The ESP32 gets the time from the internet (NTP) and sends `DAY` to the Mega. Without WiFi the Mega counts 24-hour periods from boot.
+   | Cat | 1 kg | 2 kg | 3 kg | 4 kg | 5 kg | 6 kg | Overweight |
+   |---|---|---|---|---|---|---|---|
+   | Per day | 13 g | 21 g | 29 g | 36 g | 42 g | 48 g | 36 g |
+
+   It is split into 3 meals, released at 7:00, 13:00 and 19:00. A missed meal can be collected later the same day, at least 2 hours after the one before. If a serving runs over or under, the next one corrects it.
+   The table, the hours and the overweight amount are constants under "feeding plan" in `mega_master.ino`.
+5. The auger turns in half turns until the bowl gains the portion. If 4 half turns add no weight, it backs off to clear a jam. After 3 jams it stops and logs `no_food_or_jam`.
+6. When the cat has been away more than 55 cm for 4 s, the feeder logs `ate` with the grams eaten.
+
+"Fed today" resets at local midnight and survives a restart. The ESP32 gets the time from the internet (NTP) and sends `DAY` to the Mega. Without a clock the Mega counts 24-hour periods from boot and leaves 5 hours between meals.
+
+The ESP32 saves each cat's weight, meals, food given and food eaten per day in its flash memory. The web page shows this daily log and offers it as a CSV file.
