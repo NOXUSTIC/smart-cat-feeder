@@ -42,7 +42,7 @@ const uint32_t TAG_WAIT_MS = 15000;      // how long to wait for a tag after wak
 const uint32_t LEFT_CONFIRM_MS = 4000;   // the cat must be away this long to end a session
 const int STEPS_PER_REV = 200 * 8;       // NEMA 17 at 1/8 microstep (MS1 + MS2 HIGH)
 const unsigned STEP_US = 600;            // cruise step period (about 62 rpm)
-const bool AUGER_INVERT = false;         // flip if the auger turns the wrong way
+const bool AUGER_INVERT = true;          // flip if the auger turns the wrong way
 const float BOWL_TOL_G = 1.5;            // stop when within this of the target
 const uint8_t MAX_CHUNKS = 80;           // half turns per meal before giving up
 const uint8_t NO_GAIN_CHUNKS = 4;        // half turns with no weight gain = jam or empty food box
